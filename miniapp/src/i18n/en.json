@@ -91,5 +91,17 @@
   "loading_rate": "Loading rate...",
   "rate_label": "Rate",
   "you_pay": "You pay",
-  "min_amount": "Minimum amount"
+  "min_amount": "Minimum amount",
+  "player_bust": "Player bust",
+  "dealer_bust": "Dealer bust - you win",
+  "push": "Push",
+  "mode": "Mode",
+  "over_under": "Over / Under",
+  "exact": "Exact",
+  "target": "Target (1-6)",
+  "bet_type": "Bet type",
+  "rows": "Rows",
+  "boom": "Boom. You lost.",
+  "open_miniapp_games": "All games are available in our Mini App - press the button below to start!",
+  "open_casino": "Open casino"
 }

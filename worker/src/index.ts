@@ -1197,8 +1197,8 @@ app.post('/api/bot/webhook', async (c) => {
         if (!u) { await answerCallbackQuery(c.env.BOT_TOKEN!, cq.id, 'Send /start first', true); return c.json({ok:true}); }
         const lang = u.language_code || 'en';
         await c.env.DB.prepare("UPDATE users SET terms_accepted=1, terms_accepted_at=datetime('now') WHERE telegram_id=?").bind(fromId).run();
-        await answerCallbackQuery(c.env.BOT_TOKEN!, cq.id, tr(lang,'Accepted','Accepted','Aceptado'));
-        try { if (chatId) await editMessageText(c.env.BOT_TOKEN!, chatId, cq.message.message_id, tr(lang,'Rules accepted.','Rules accepted.','Reglas aceptadas.')); } catch {}
+        await answerCallbackQuery(c.env.BOT_TOKEN!, cq.id, tr(lang,'Accepted','Принято'));
+        try { if (chatId) await editMessageText(c.env.BOT_TOKEN!, chatId, cq.message.message_id, tr(lang,'Rules accepted.','Правила приняты.')); } catch {}
         if (chatId) await sendNamePrompt(c.env, chatId, lang);
         return c.json({ok:true});
       }
@@ -1210,68 +1210,7 @@ app.post('/api/bot/webhook', async (c) => {
         if ((res as any).ok && chatId) { try { await editMessageText(c.env.BOT_TOKEN!, chatId, cq.message.message_id, `${cq.message.text}\n\n<b>Action:</b> ${action} by ${fromId}`); } catch {} }
         return c.json({ ok: true });
       }
-      if (data.startsWith('emoji:')) {
-        const kind = data.split(':')[1];
-        const emojiMap: Record<string,string> = { dice:'\uD83C\uDFB2', dart:'\uD83C\uDFAF', bowling:'\uD83C\uDFB3', football:'\u26BD', basketball:'\uD83C\uDFC0' };
-        const emoji = emojiMap[kind];
-        if (!emoji || !chatId) { await answerCallbackQuery(c.env.BOT_TOKEN!, cq.id, 'Unknown'); return c.json({ok:true}); }
-        const betKopecks = 10000;
-        const u = await getUserByTelegramId(c.env.DB, fromId);
-        if (!u) { await answerCallbackQuery(c.env.BOT_TOKEN!, cq.id, 'Please send /start first', true); return c.json({ok:true}); }
-        const guard = ensureVerified(u); if (guard) { await answerCallbackQuery(c.env.BOT_TOKEN!, cq.id, 'Verification required', true); return c.json({ok:true}); }
-        try {
-          const bal = await getBalance(c.env.DB, u.id);
-          if (bal < betKopecks) { await answerCallbackQuery(c.env.BOT_TOKEN!, cq.id, 'Insufficient balance', true); return c.json({ok:true}); }
-          await adjustBalance(c.env.DB, u.id, -betKopecks);
-          await recordTransaction(c.env.DB, { userId:u.id, type:'bet', amountKopecks:-betKopecks, meta:{game:`emoji_${kind}`, source:'bot'} });
-          const diceMsg: any = await tgCall(c.env.BOT_TOKEN!, 'sendDice', { chat_id: chatId, emoji });
-          const value = Number(diceMsg?.dice?.value || 0);
-          let multiplier = 0;
-          if (kind==='dice') multiplier = value>=4 ? 1.94 : 0;
-          else if (kind==='dart') multiplier = value>=5 ? 2.9 : 0;
-          else if (kind==='bowling') multiplier = value>=5 ? 2.9 : 0;
-          else if (kind==='football') multiplier = value>=4 ? 2.4 : 0;
-          else if (kind==='basketball') multiplier = value>=4 ? 2.4 : 0;
-          const payoutKopecks = Math.floor(betKopecks * multiplier);
-          if (payoutKopecks>0) { await adjustBalance(c.env.DB, u.id, payoutKopecks); await recordTransaction(c.env.DB,{userId:u.id,type:'win',amountKopecks:payoutKopecks,meta:{game:`emoji_${kind}`,value,source:'bot'}}); }
-          await recordBet(c.env.DB,{userId:u.id,game:`emoji_${kind}`,betKopecks,multiplier,payoutKopecks,result:{emoji,value}});
-          const newBal = await getBalance(c.env.DB, u.id);
-          await answerCallbackQuery(c.env.BOT_TOKEN!, cq.id, payoutKopecks>0 ? `Win! ${fmtRub(payoutKopecks)}` : `Lose (${value})`);
-          await sendMessage(c.env.BOT_TOKEN!, chatId, `${emoji} Result: <b>${value}</b>\n${payoutKopecks>0 ? `Win ${fmtRub(payoutKopecks)}` : `Lose ${fmtRub(betKopecks)}`}\nBalance: ${fmtRub(newBal)}`);
-        } catch(e:any) { await answerCallbackQuery(c.env.BOT_TOKEN!, cq.id, e?.message || 'Error', true); }
-        return c.json({ok:true});
-      }
-      if (data.startsWith('game:')) {
-        const [, game, arg] = data.split(':');
-        const betKopecks = 10000;
-        const u = await getUserByTelegramId(c.env.DB, fromId);
-        if (!u) { await answerCallbackQuery(c.env.BOT_TOKEN!, cq.id, 'Please send /start first', true); return c.json({ok:true}); }
-        const guard = ensureVerified(u); if (guard) { await answerCallbackQuery(c.env.BOT_TOKEN!, cq.id, 'Verification required', true); return c.json({ok:true}); }
-        try {
-          const bal = await getBalance(c.env.DB, u.id);
-          if (bal < betKopecks) { await answerCallbackQuery(c.env.BOT_TOKEN!, cq.id, 'Insufficient balance', true); return c.json({ok:true}); }
-          let result:any;
-          if (game === 'coinflip') result = playCoinFlip(betKopecks, (arg as any) === 'tails' ? 'tails' : 'heads');
-          else if (game === 'dice') {
-            const guessEven = arg === 'even';
-            const winFinal = randomInt(100) < 49;
-            const forcedRoll = winFinal ? (guessEven ? (2*(randomInt(3)+1)) : (2*randomInt(3)+1)) : (guessEven ? (2*randomInt(3)+1) : (2*(randomInt(3)+1)));
-            result = { game:'dice', betKopecks, payoutKopecks: winFinal ? betKopecks*2 : 0, multiplier: winFinal?2:0, outcome:{roll: forcedRoll, mode:arg, win: winFinal} };
-          } else { await answerCallbackQuery(c.env.BOT_TOKEN!, cq.id, 'Unknown game', true); return c.json({ok:true}); }
-          await adjustBalance(c.env.DB, u.id, -betKopecks);
-          await recordTransaction(c.env.DB, { userId: u.id, type:'bet', amountKopecks:-betKopecks, meta:{game, source:'bot'} });
-          if (result.payoutKopecks > 0) { await adjustBalance(c.env.DB, u.id, result.payoutKopecks); await recordTransaction(c.env.DB, { userId:u.id, type:'win', amountKopecks:result.payoutKopecks, meta:{game, source:'bot'} }); }
-          await recordBet(c.env.DB, { userId:u.id, game, betKopecks, multiplier:result.multiplier, payoutKopecks:result.payoutKopecks, result: result.outcome });
-          const newBal = await getBalance(c.env.DB, u.id);
-          const text = result.payoutKopecks>0 ? `Win! +${fmtRub(result.payoutKopecks-betKopecks)}\nBalance: ${fmtRub(newBal)}` : `Loss: ${fmtRub(betKopecks)}\nBalance: ${fmtRub(newBal)}`;
-          await answerCallbackQuery(c.env.BOT_TOKEN!, cq.id, result.payoutKopecks>0 ? 'Win!' : 'Lose');
-          try { if (chatId) await sendMessage(c.env.BOT_TOKEN!, chatId, `${game}: ${JSON.stringify(result.outcome)}\n${text}`); } catch {}
-        } catch(e:any) {
-          await answerCallbackQuery(c.env.BOT_TOKEN!, cq.id, e?.message || 'Error', true);
-        }
-        return c.json({ ok:true });
-      }
-      await answerCallbackQuery(c.env.BOT_TOKEN!, cq.id, 'Unknown action');
+      await answerCallbackQuery(c.env.BOT_TOKEN!, cq.id, 'OK');
       return c.json({ ok: true });
     }
 
@@ -1288,11 +1227,11 @@ app.post('/api/bot/webhook', async (c) => {
       const u = await getUserByTelegramId(c.env.DB, fromId);
       const lang = u?.language_code || 'en';
       if (String(contact.user_id) !== fromId) {
-        await sendMessage(c.env.BOT_TOKEN!, chatId, tr(lang,'Please share YOUR own contact using the button.','Please share YOUR own contact using the button.','Por favor, comparta SU propio contacto con el boton.'));
+        await sendMessage(c.env.BOT_TOKEN!, chatId, tr(lang,'Please share YOUR own contact using the button.','Пожалуйста, поделитесь своим номером через кнопку.'));
         return c.json({ ok:true });
       }
       const phone = String(contact.phone_number || '').replace(/[^+\d]/g,'');
-      if (!phone) { await sendMessage(c.env.BOT_TOKEN!, chatId, tr(lang,'Could not read phone number.','Could not read phone number.','No se pudo leer el numero.')); return c.json({ok:true}); }
+      if (!phone) { await sendMessage(c.env.BOT_TOKEN!, chatId, tr(lang,'Could not read phone number.','Не удалось прочитать номер телефона.')); return c.json({ok:true}); }
       const existingPhone = await c.env.DB.prepare('SELECT id, telegram_id FROM users WHERE phone_number=?').bind(phone).first<any>();
       if (existingPhone && String(existingPhone.telegram_id) !== fromId) {
         await sendMessage(c.env.BOT_TOKEN!, chatId, tr(lang,'This phone number is already linked to another account.','This phone number is already linked to another account.','Este numero ya esta vinculado a otra cuenta.'));
@@ -1470,15 +1409,12 @@ app.post('/api/bot/webhook', async (c) => {
       return c.json({ok:true});
     }
     if (text.startsWith('/play')) {
-      if (!u || !u.is_verified) { if (u) await resumeOnboarding(c.env, chatId, u); else await sendMessage(c.env.BOT_TOKEN!, chatId, 'Send /start first.'); return c.json({ok:true}); }
-      await sendMessage(c.env.BOT_TOKEN!, chatId, tr(lang,'Quick game (bet 100 ₽ from real balance):','Быстрая игра (ставка 100 ₽ с реального баланса):'), { reply_markup: { inline_keyboard: [
-        [{text:'Heads', callback_data:'game:coinflip:heads'}, {text:'Tails', callback_data:'game:coinflip:tails'}],
-        [{text:'Even (2-4-6)', callback_data:'game:dice:even'}, {text:'Odd (1-3-5)', callback_data:'game:dice:odd'}],
-        [{text:'Dice', callback_data:'emoji:dice'}, {text:'Darts', callback_data:'emoji:dart'}],
-        [{text:'Bowling', callback_data:'emoji:bowling'}, {text:'Football', callback_data:'emoji:football'}],
-        [{text:'Basketball', callback_data:'emoji:basketball'}],
-        [{text: tr(lang,'Open Mini App (all games)','Открыть Mini App (все игры)'), web_app:{url:(c.env.WEBAPP_URL||'https://example.com')}}]
-      ] } });
+      const webappUrl = c.env.WEBAPP_URL || 'https://example.com';
+      await sendMessage(c.env.BOT_TOKEN!, chatId, tr(lang,
+        'All games are available in our Mini App - press the button below to start!',
+        '\u0412\u0441\u0435 \u0438\u0433\u0440\u044b \u0434\u043e\u0441\u0442\u0443\u043f\u043d\u044b \u0432 \u043d\u0430\u0448\u0435\u043c Mini App \u2014 \u043d\u0430\u0436\u043c\u0438\u0442\u0435 \u043a\u043d\u043e\u043f\u043a\u0443 \u043d\u0438\u0436\u0435, \u0447\u0442\u043e\u0431\u044b \u043d\u0430\u0447\u0430\u0442\u044c!'), {
+        reply_markup: { inline_keyboard: [[{ text: tr(lang,'🎰 Open Casino','🎰 \u041e\u0442\u043a\u0440\u044b\u0442\u044c \u043a\u0430\u0437\u0438\u043d\u043e'), web_app: { url: webappUrl } }]] }
+      });
       return c.json({ ok:true });
     }
     if (text.startsWith('/wallet')) {
@@ -1488,7 +1424,11 @@ app.post('/api/bot/webhook', async (c) => {
       return c.json({ ok:true });
     }
     if (text.startsWith('/help') || text.startsWith('/tutorial')) {
-      await sendMessage(c.env.BOT_TOKEN!, chatId, `How to play\n\nCrash: cash out before crash.\nMines: open safe tiles, cash out anytime.\nPlinko: ball falls to multiplier bucket.\nDice/Roulette/Slots/Blackjack/CoinFlip/RPS/Wheel - standard rules, server-side RNG.\n\nVerification is completed in this bot (18+, rules, phone, 6-digit code).\nCommands: /start /balance /wallet /play /contests /verify /admin /help`);
+      const webappUrl = c.env.WEBAPP_URL || 'https://example.com';
+      const help = tr(lang,
+        `Commands:\n/start - start / verification\n/balance - profile and balance\n/wallet - deposits and withdrawals (in Mini App)\n/bonus - daily bonus\n/contests - contests\n/verify - resume verification\n/admin - admin panel\n/help - this message\n\nAll games are available in the Mini App.`,
+        `\u041a\u043e\u043c\u0430\u043d\u0434\u044b:\n/start - \u0441\u0442\u0430\u0440\u0442 / \u0432\u0435\u0440\u0438\u0444\u0438\u043a\u0430\u0446\u0438\u044f\n/balance - \u043f\u0440\u043e\u0444\u0438\u043b\u044c \u0438 \u0431\u0430\u043b\u0430\u043d\u0441\n/wallet - \u043f\u043e\u043f\u043e\u043b\u043d\u0435\u043d\u0438\u0435 \u0438 \u0432\u044b\u0432\u043e\u0434 (\u0432 Mini App)\n/bonus - \u0435\u0436\u0435\u0434\u043d\u0435\u0432\u043d\u044b\u0439 \u0431\u043e\u043d\u0443\u0441\n/contests - \u043a\u043e\u043d\u043a\u0443\u0440\u0441\u044b\n/verify - \u043f\u0440\u043e\u0434\u043e\u043b\u0436\u0438\u0442\u044c \u0432\u0435\u0440\u0438\u0444\u0438\u043a\u0430\u0446\u0438\u044e\n/admin - \u0430\u0434\u043c\u0438\u043d-\u043f\u0430\u043d\u0435\u043b\u044c\n/help - \u044d\u0442\u043e \u0441\u043e\u043e\u0431\u0449\u0435\u043d\u0438\u0435\n\n\u0412\u0441\u0435 \u0438\u0433\u0440\u044b \u0434\u043e\u0441\u0442\u0443\u043f\u043d\u044b \u0432 Mini App.`);
+      await sendMessage(c.env.BOT_TOKEN!, chatId, help, { reply_markup: { inline_keyboard: [[{ text: tr(lang,'🎰 Open Casino','🎰 Открыть казино'), web_app: { url: webappUrl } }]] } });
       return c.json({ ok: true });
     }
     if (text.startsWith('/contests')) {

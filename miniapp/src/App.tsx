@@ -166,7 +166,7 @@ function GamesTab({ onBalance, activeGame, setActiveGame, t, lang }: { onBalance
     const g = games.find(x=>x.id===activeGame);
     return (
       <div>
-        <button className="btn secondary" onClick={()=>setActiveGame(null)} style={{marginBottom:12}}>? {t('games')}</button>
+        <button className="btn secondary" onClick={()=>setActiveGame(null)} style={{marginBottom:12}}>← {t('games')}</button>
         <div className="game-hero">
           <img className="cover" src={cover(g?.id || 'hero-bg')} alt="" />
           <div className="cover-overlay" />
@@ -185,7 +185,7 @@ function GamesTab({ onBalance, activeGame, setActiveGame, t, lang }: { onBalance
         {activeGame==='coinflip' && <CoinFlipGame onBalance={onBalance} t={t} />}
         {activeGame==='rps' && <RpsGame onBalance={onBalance} t={t} />}
         {activeGame==='sectors' && <WheelGame onBalance={onBalance} t={t} />}
-        {activeGame==='emoji' && <EmojiGame kind='dice' icon={'\U0001F3B2'} title='Emoji Dice' onBalance={onBalance} t={t} />}
+        {activeGame==='emoji' && <EmojiGame kind='dice' icon={'🎲'} title='🎲 Dice' onBalance={onBalance} t={t} />}
       </div>
     );
   }
@@ -420,27 +420,62 @@ function CrashGame({ onBalance, t }: { onBalance:(n:number)=>void; t:(k:string)=
 }
 
 function SlotsGame({ onBalance, t }: { onBalance:(n:number)=>void; t:(k:string)=>string }) {
+  const symbols = ['\u{1F352}','\u{1F34B}','\u{1F347}','\u{1F349}','\u{1F514}','\u{2B50}','\u{1F48E}','7\uFE0F\u20E3'];
   const [bet, setBet] = useState(100);
   const [reels, setReels] = useState<string[]>(['\u{1F352}','\u{1F34B}','\u{1F514}']);
+  const [spinning, setSpinning] = useState([false,false,false]);
   const [msg, setMsg] = useState<string|null>(null);
   const [err, setErr] = useState<string|null>(null);
   const [busy, setBusy] = useState(false);
+  const timers = useRef<any[]>([]);
+  useEffect(()=>()=>{ timers.current.forEach(clearTimeout); },[]);
+
   const spin = async () => {
+    if (busy) return;
     setBusy(true); setErr(null); setMsg(null); haptic('medium');
+    setSpinning([true,true,true]);
+    const ivs:any[] = [];
+    for (let i=0;i<3;i++) {
+      ivs[i] = setInterval(()=>{ setReels(prev => { const n=[...prev]; n[i]=symbols[Math.floor(Math.random()*symbols.length)]; return n; }); }, 70);
+    }
     try {
       const r = await api<any>('/api/games/slots/spin', { method:'POST', body: JSON.stringify({ betRub: bet }) });
-      setReels(r.result.outcome.reels.map((x:any)=>x.icon));
-      onBalance(r.balanceKopecks);
-      if (r.result.payoutKopecks > 0) { setMsg(`${langMsg(t,'you_won')}: ${fmt(r.result.payoutKopecks)} (${r.result.multiplier}x)`); haptic('success'); }
-      else { setMsg(langMsg(t,'no_win')); haptic('light'); }
-    } catch(e:any){ setErr(e.message); haptic('error'); } finally { setBusy(false); }
+      const finalReels = r.result.outcome.reels.map((x:any)=>x.icon);
+      const delays = [600, 1000, 1400];
+      delays.forEach((d, i) => {
+        const tt = setTimeout(()=>{
+          clearInterval(ivs[i]);
+          setReels(prev => { const n=[...prev]; n[i]=finalReels[i]; return n; });
+          setSpinning(prev => { const n=[...prev]; n[i]=false; return n; });
+          haptic('light');
+          if (i===2) {
+            onBalance(r.balanceKopecks);
+            if (r.result.payoutKopecks > 0) { setMsg(`${langMsg(t,'you_won')}: ${fmt(r.result.payoutKopecks)} (${r.result.multiplier}x)`); haptic('success'); }
+            else { setMsg(langMsg(t,'no_win')); haptic('light'); }
+            setBusy(false);
+          }
+        }, d);
+        timers.current.push(tt);
+      });
+    } catch(e:any){
+      ivs.forEach(clearInterval);
+      setSpinning([false,false,false]);
+      setErr(e.message); haptic('error'); setBusy(false);
+    }
   };
+
   return (
     <div className="card">
       <h2>Slots</h2>
-      <div className="slots-reels">{reels.map((r,i)=><div className={`reel ${busy?'spinning':''}`} key={i}>{r}</div>)}</div>
+      <div className="slots-reels">
+        {reels.map((r,i)=>(
+          <div className={`reel ${spinning[i]?'spinning':''}`} key={i} style={{transition:'transform .15s', filter: spinning[i]?'blur(1.5px)':'none', transform: spinning[i]?'translateY(-2px)':'none'}}>
+            <span style={{display:'inline-block', animation: spinning[i]?'slotBounce .12s infinite alternate':'none'}}>{r}</span>
+          </div>
+        ))}
+      </div>
       {err && <div className="error">{err}</div>}
-      {msg && <div className={msg.includes(fmt(0).slice(-1)) || msg.startsWith('Win') || msg.startsWith('Выигрыш') ? 'success':'notice'}>{msg}</div>}
+      {msg && <div className={msg.includes(fmt(0).slice(-1)) || msg.startsWith('Win') || msg.includes('\u0412\u044b\u0438\u0433') ? 'success':'notice'}>{msg}</div>}
       <BetInput value={bet} onChange={setBet} t={t} />
       <button className="btn block" disabled={busy} onClick={spin}>{busy?'...' : t('spin')}</button>
       <p className="muted small" style={{marginTop:10}}>RTP 95%. 3 matching symbols pay 3x-20x. Two cherries pay 1.5x.</p>
@@ -450,38 +485,48 @@ function SlotsGame({ onBalance, t }: { onBalance:(n:number)=>void; t:(k:string)=
 
 function DiceGame({ onBalance, t }: { onBalance:(n:number)=>void; t:(k:string)=>string }) {
   const [bet, setBet] = useState(100);
-  const [mode, setMode] = useState<'over'|'under'|'exact'>('over');
+  const [mode, setMode] = useState<'exact'|'over'|'under'>('over');
   const [target, setTarget] = useState(3);
   const [res, setRes] = useState<any>(null);
   const [err, setErr] = useState<string|null>(null);
   const [busy, setBusy] = useState(false);
+  const [rolling, setRolling] = useState(false);
+  const [displayRoll, setDisplayRoll] = useState(1);
+  const [rot, setRot] = useState({x:0,y:0});
   const play = async () => {
-    setBusy(true); setErr(null); haptic('medium');
+    setBusy(true); setRolling(true); setErr(null); setRes(null); haptic('medium');
+    const iv = setInterval(()=>{ setDisplayRoll(1+Math.floor(Math.random()*6)); setRot(r=>({x:r.x+60+Math.random()*40,y:r.y+70+Math.random()*40})); }, 80);
     try {
       const r = await api<any>('/api/games/dice/play', { method:'POST', body: JSON.stringify({ betRub: bet, mode, target }) });
-      setRes(r.result); onBalance(r.balanceKopecks);
-      if (r.result.payoutKopecks>0) haptic('success'); else haptic('light');
-    } catch(e:any){ setErr(e.message); haptic('error'); } finally { setBusy(false); }
+      setTimeout(()=>{
+        clearInterval(iv);
+        const roll = r.result.outcome.roll;
+        setDisplayRoll(roll);
+        setRot({x:360,y:360});
+        setRolling(false);
+        setRes(r.result); onBalance(r.balanceKopecks); haptic(r.result.payoutKopecks>0?'success':'light');
+        setBusy(false);
+      }, 900);
+    } catch(e:any){ clearInterval(iv); setRolling(false); setBusy(false); setErr(e.message); haptic('error'); }
   };
   return (
     <div className="card">
       <h2>Dice</h2>
-      <div className="big-result">{res ? `\u{1F3B2} ${res.outcome.roll}` : '\u{1F3B2}'}</div>
-      {res && <div className={res.payoutKopecks>0?'success':'notice'}>{res.payoutKopecks>0 ? `${langMsg(t,'you_won')}: ${fmt(res.payoutKopecks)} (${res.multiplier}x)` : `${langMsg(t,'you_lost')}. ${res.outcome.roll}`}</div>}
       {err && <div className="error">{err}</div>}
+      <div style={{display:'flex',justifyContent:'center',margin:'12px 0 16px',perspective:600}}>
+        <div style={{width:96,height:96,borderRadius:18,background:'linear-gradient(145deg,#fff,#dbe4f0)',display:'flex',alignItems:'center',justifyContent:'center',fontSize:46,fontWeight:800,color:'#111827',boxShadow:'0 10px 30px rgba(0,0,0,.35)',transform:`rotateX(${rot.x}deg) rotateY(${rot.y}deg)`,transition: rolling?'transform .08s linear':'transform .35s cubic-bezier(.2,.8,.2,1)'}}>
+          {displayRoll}
+        </div>
+      </div>
+      {res && <div className={res.payoutKopecks>0?'success':'notice'} style={{marginBottom:12}}>Roll: <b className="num">{res.outcome.roll}</b>. {res.payoutKopecks>0?`${langMsg(t,'you_won')}: ${fmt(res.payoutKopecks)}`:langMsg(t,'no_win')}</div>}
       <div className="split">
         <div className="field">
-          <label>Mode</label>
+          <label>{t('mode')}</label>
           <select className="input" value={mode} onChange={e=>{ haptic('selection'); setMode(e.target.value as any); }}>
-            <option value="over">Over</option>
-            <option value="under">Under</option>
-            <option value="exact">Exact</option>
+            <option value="exact">{t('exact')}</option><option value="over">{t('over_under')} ({'>'}=)</option><option value="under">{t('over_under')} ({'<'}=)</option>
           </select>
         </div>
-        <div className="field">
-          <label>Target (1-6)</label>
-          <input className="input num" type="number" min={1} max={6} value={target} onChange={e=>setTarget(Number(e.target.value))} />
-        </div>
+        <div className="field"><label>{t('target')}</label><input className="input num" type="number" min={1} max={6} value={target} onChange={e=>setTarget(Number(e.target.value))} /></div>
       </div>
       <BetInput value={bet} onChange={setBet} t={t} />
       <button className="btn block" disabled={busy} onClick={play}>{busy?'...' : t('roll_dice')}</button>
@@ -522,51 +567,79 @@ function CoinFlipGame({ onBalance, t }: { onBalance:(n:number)=>void; t:(k:strin
 
 function RouletteGame({ onBalance, t }: { onBalance:(n:number)=>void; t:(k:string)=>string }) {
   const [bet, setBet] = useState(100);
-  const [betType, setBetType] = useState('red');
-  const [number, setNumber] = useState(7);
-  const [dozen, setDozen] = useState(1);
+  const [choice, setChoice] = useState<'red'|'black'|'green'|'even'|'odd'|'low'|'high'>('red');
   const [res, setRes] = useState<any>(null);
   const [err, setErr] = useState<string|null>(null);
   const [busy, setBusy] = useState(false);
-  const spin = async () => {
-    setBusy(true); setErr(null); haptic('medium');
+  const [angle, setAngle] = useState(0);
+  const [spinning, setSpinning] = useState(false);
+  const wheelRef = useRef<HTMLDivElement|null>(null);
+  const nums = [0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26];
+  const redSet = new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
+  const seg = 360/nums.length;
+  const colorOf = (n:number)=> n===0?'#22c55e':(redSet.has(n)?'#ef4444':'#1f2937');
+
+  const play = async () => {
+    setBusy(true); setSpinning(true); setErr(null); setRes(null); haptic('medium');
     try {
-      let betObj:any = { type: betType };
-      if (betType === 'number') betObj = { type:'number', value: Number(number) };
-      if (betType === 'dozen') betObj = { type:'dozen', value: Number(dozen) };
-      const r = await api<any>('/api/games/roulette/spin', { method:'POST', body: JSON.stringify({ betRub: bet, bet: betObj }) });
-      setRes(r.result); onBalance(r.balanceKopecks);
-      if (r.result.payoutKopecks>0) haptic('success'); else haptic('light');
-    } catch(e:any){ setErr(e.message); haptic('error'); } finally { setBusy(false); }
+      const r = await api<any>('/api/games/roulette/spin', { method:'POST', body: JSON.stringify({ betRub: bet, choice }) });
+      const resultNum = Number(r.result.outcome.number);
+      const idx = Math.max(0, nums.indexOf(resultNum));
+      // target angle so that pointer (top) lands on idx
+      const base = 360*5; // 5 full spins
+      const target = base + (360 - (idx * seg) - seg/2);
+      setAngle(a => a + target - (a % 360));
+      setTimeout(()=>{
+        setSpinning(false);
+        setRes(r.result); onBalance(r.balanceKopecks); haptic(r.result.payoutKopecks>0?'success':'light'); setBusy(false);
+      }, 3200);
+    } catch(e:any){ setSpinning(false); setBusy(false); setErr(e.message); haptic('error'); }
   };
+
   return (
     <div className="card">
       <h2>Roulette</h2>
-      <div className="big-result num">{res ? res.outcome.roll : '0'}</div>
-      {res && <div className={res.payoutKopecks>0?'success':'notice'}>
-        {String(res.outcome.color).toUpperCase()} {res.outcome.roll} - {res.payoutKopecks>0 ? `${langMsg(t,'you_won')}: ${fmt(res.payoutKopecks)} (${res.multiplier}x)` : langMsg(t,'you_lost')}
-      </div>}
       {err && <div className="error">{err}</div>}
-      <div className="split">
-        <div className="field">
-          <label>Bet type</label>
-          <select className="input" value={betType} onChange={e=>{ haptic('selection'); setBetType(e.target.value); }}>
-            <option value="red">Red</option>
-            <option value="black">Black</option>
-            <option value="even">Even</option>
-            <option value="odd">Odd</option>
-            <option value="low">Low (1-18)</option>
-            <option value="high">High (19-36)</option>
-            <option value="dozen">Dozen</option>
-            <option value="number">Straight number</option>
-          </select>
+      <div style={{display:'flex',justifyContent:'center',margin:'8px 0 12px',position:'relative'}}>
+        <div style={{position:'absolute',top:-2,left:'50%',transform:'translateX(-50%)',width:0,height:0,borderLeft:'10px solid transparent',borderRight:'10px solid transparent',borderTop:'18px solid #fbbf24',zIndex:5,filter:'drop-shadow(0 0 6px rgba(251,191,36,.8))'}} />
+        <div ref={wheelRef} style={{width:260,height:260,borderRadius:'50%',border:'6px solid #f59e0b',position:'relative',overflow:'hidden',transform:`rotate(${angle}deg)`,transition: spinning?'transform 3.1s cubic-bezier(.12,.8,.1,1)':'none',boxShadow:'0 0 30px rgba(245,158,11,.25)'}}>
+          <svg viewBox="0 0 200 200" style={{width:'100%',height:'100%'}}>
+            {nums.map((n,i)=>{
+              const a1=(i*seg-90)*Math.PI/180; const a2=((i+1)*seg-90)*Math.PI/180;
+              const x1=100+100*Math.cos(a1), y1=100+100*Math.sin(a1);
+              const x2=100+100*Math.cos(a2), y2=100+100*Math.sin(a2);
+              const large = seg>180?1:0;
+              const mid=((i+0.5)*seg-90)*Math.PI/180;
+              const tx=100+72*Math.cos(mid), ty=100+72*Math.sin(mid);
+              return <g key={i}>
+                <path d={`M100 100 L ${x1} ${y1} A 100 100 0 ${large} 1 ${x2} ${y2} Z`} fill={colorOf(n)} stroke="#0b1020" strokeWidth="0.8" />
+                <text x={tx} y={ty} fill="#fff" fontSize="5.5" fontWeight="700" textAnchor="middle" dominantBaseline="middle" transform={`rotate(${(i+0.5)*seg}, ${tx}, ${ty})`}>{n}</text>
+              </g>;
+            })}
+            <circle cx="100" cy="100" r="18" fill="#111827" stroke="#fbbf24" strokeWidth="2" />
+          </svg>
         </div>
-        {betType==='number' && <div className="field"><label>Number (0-36)</label><input className="input num" type="number" min={0} max={36} value={number} onChange={e=>setNumber(Number(e.target.value))} /></div>}
-        {betType==='dozen' && <div className="field"><label>Dozen</label><select className="input" value={dozen} onChange={e=>setDozen(Number(e.target.value))}><option value={1}>1st (1-12)</option><option value={2}>2nd (13-24)</option><option value={3}>3rd (25-36)</option></select></div>}
+      </div>
+      {res && (
+        <div className={res.payoutKopecks>0?'success':'notice'} style={{marginBottom:12}}>
+          {langMsg(t,'number')}: <b className="num">{res.outcome.number}</b> ({res.outcome.color}). {res.payoutKopecks>0?`${langMsg(t,'you_won')}: ${fmt(res.payoutKopecks)}`:langMsg(t,'no_win')}
+        </div>
+      )}
+      <div className="field">
+        <label>{t('bet_type')}</label>
+        <select className="input" value={choice} onChange={e=>{ haptic('selection'); setChoice(e.target.value as any); }}>
+          <option value="red">Red (x2)</option>
+          <option value="black">Black (x2)</option>
+          <option value="green">Green 0 (x14)</option>
+          <option value="even">Even (x2)</option>
+          <option value="odd">Odd (x2)</option>
+          <option value="low">Low 1-18 (x2)</option>
+          <option value="high">High 19-36 (x2)</option>
+        </select>
       </div>
       <BetInput value={bet} onChange={setBet} t={t} />
-      <button className="btn block" disabled={busy} onClick={spin}>{busy?'...' : t('spin')}</button>
-      <p className="muted small" style={{marginTop:10}}>European roulette (single zero). Straight number pays 35:1.</p>
+      <button className="btn block" disabled={busy} onClick={play}>{busy?'...' : t('spin')}</button>
+      <p className="muted small" style={{marginTop:10}}>European roulette (single zero). Server-side result.</p>
     </div>
   );
 }
@@ -599,7 +672,7 @@ function MinesGame({ onBalance, t }: { onBalance:(n:number)=>void; t:(k:string)=
     try {
       const r = await api<any>('/api/games/mines/reveal', { method:'POST', body: JSON.stringify({ roundId, tileIndex: i }) });
       onBalance(r.balanceKopecks);
-      if (r.hitMine) { setBoom(i); setOver(true); setMineSet(r.mines || []); setMsg('Boom.'); haptic('error'); }
+      if (r.hitMine) { setBoom(i); setOver(true); setMineSet(r.mines || []); setMsg(t('boom')); haptic('error'); }
       else {
         setRevealed(r.revealed || []); setMult(r.multiplier || 1); setOver(!!r.over);
         if (r.over) { setMineSet(r.mines || []); setMsg(`${langMsg(t,'you_won')}: ${fmt(r.payoutKopecks)}`); haptic('success'); }
@@ -622,9 +695,9 @@ function MinesGame({ onBalance, t }: { onBalance:(n:number)=>void; t:(k:string)=
     <div className="card">
       <h2>Mines</h2>
       {err && <div className="error">{err}</div>}
-      {msg && <div className={msg.includes('Boom')?'error':'success'}>{msg}</div>}
+      {msg && <div className={(msg === t('boom') || msg.toLowerCase().includes('boom') || msg.includes('Мина'))?'error':'success'}>{msg}</div>}
       <div className="row" style={{justifyContent:'space-between', marginBottom:8}}>
-        <span className="muted">Mines: <b style={{color:'white'}} className="num">{minesCount}</b></span>
+        <span className="muted">{t('mines')}: <b style={{color:'white'}} className="num">{minesCount}</b></span>
         <span className="muted">Multiplier: <b style={{color:'var(--gold)'}} className="num">{mult.toFixed(2)}x</b></span>
       </div>
       <div className="mines-grid">
@@ -639,7 +712,7 @@ function MinesGame({ onBalance, t }: { onBalance:(n:number)=>void; t:(k:string)=
       <div className="split">
         <BetInput value={bet} onChange={setBet} t={t} />
         <div className="field">
-          <label>Mines (2-24)</label>
+          <label>{t('mines')} (2-24)</label>
           <input className="input num" type="number" min={2} max={24} value={minesCount} onChange={e=>setMinesCount(Number(e.target.value))} />
         </div>
       </div>
@@ -654,62 +727,70 @@ function MinesGame({ onBalance, t }: { onBalance:(n:number)=>void; t:(k:string)=
 
 function BlackjackGame({ onBalance, t }: { onBalance:(n:number)=>void; t:(k:string)=>string }) {
   const [bet, setBet] = useState(100);
-  const [roundId, setRoundId] = useState<number|null>(null);
-  const [state, setState] = useState<any>(null);
+  const [roundId, setRoundId] = useState<string|undefined>();
+  const [res, setRes] = useState<any>(null);
   const [err, setErr] = useState<string|null>(null);
   const [busy, setBusy] = useState(false);
+  const [showCount, setShowCount] = useState(99);
 
-  const start = async () => {
-    setBusy(true); setErr(null); haptic('medium');
+  const revealGradually = (r:any) => {
+    const total = (r?.outcome?.player?.length || 0) + (r?.outcome?.dealer?.length || 0);
+    setShowCount(0);
+    let i = 0;
+    const iv = setInterval(()=>{ i++; setShowCount(i); haptic('light'); if(i>=total){ clearInterval(iv); } }, 280);
+  };
+
+  const deal = async () => {
+    setBusy(true); setErr(null); setRes(null); haptic('medium');
     try {
-      const r = await api<any>('/api/games/blackjack/start', { method:'POST', body: JSON.stringify({ betRub: bet }) });
-      setRoundId(r.roundId); setState(r.state); onBalance(r.balanceKopecks); haptic('light');
+      const r = await api<any>('/api/games/blackjack/deal', { method:'POST', body: JSON.stringify({ betRub: bet }) });
+      setRoundId(r.roundId); setRes(r.result); onBalance(r.balanceKopecks); revealGradually(r.result);
+      if (r.result.done) haptic(r.result.payoutKopecks>0?'success':'light');
     } catch(e:any){ setErr(e.message); haptic('error'); } finally { setBusy(false); }
   };
-  const act = async (action:'hit'|'stand'|'double') => {
-    if (!roundId) return;
-    setBusy(true); setErr(null); haptic('light');
+  const act = async (action:string) => {
+    if (!roundId) return; setBusy(true); setErr(null);
     try {
-      const r = await api<any>(`/api/games/blackjack/${action}`, { method:'POST', body: JSON.stringify({ roundId }) });
-      setState(r.state); onBalance(r.balanceKopecks);
-      if (r.state?.over) { if (r.state.payoutKopecks > r.state.betKopecks) haptic('success'); else if (r.state.payoutKopecks === r.state.betKopecks) haptic('light'); else haptic('error'); }
+      const r = await api<any>('/api/games/blackjack/action', { method:'POST', body: JSON.stringify({ roundId, action }) });
+      setRes(r.result); onBalance(r.balanceKopecks); setShowCount(99);
+      if (r.result.done) { setRoundId(undefined); haptic(r.result.payoutKopecks>0?'success':'light'); }
+      else haptic('light');
     } catch(e:any){ setErr(e.message); haptic('error'); } finally { setBusy(false); }
   };
-
-  const renderCard = (c:any, i:number) => {
-    if (c.r === '?') return <div className="playing-card back" key={i}>?</div>;
-    const red = c.s === '\u2665' || c.s === '\u2666';
-    return <div className="playing-card" key={i} style={{color:red?'#d33':'#111'}}>{c.r}{c.s}</div>;
+  const card = (c:any, i:number, visibleIndex:number) => {
+    const hidden = i >= showCount;
+    if (hidden) return <div className="playing-card back" key={i} style={{animation:'cardFlip .28s ease'}}>??</div>;
+    return <div className="playing-card" key={i} style={{animation:'cardDeal .28s ease', transformOrigin:'left bottom'}}>{c.r}{c.s}</div>;
   };
 
+  const player = res?.outcome?.player || [];
+  const dealer = res?.outcome?.dealer || [];
+  const splitAt = player.length; // dealer cards revealed after player
   return (
     <div className="card">
       <h2>Blackjack</h2>
       {err && <div className="error">{err}</div>}
-      {state && (
+      {res && (
         <>
-          <div style={{marginBottom:8}}>
-            <div className="muted small">Dealer ({state.dealerValue})</div>
-            <div className="cards">{state.dealer.map(renderCard)}</div>
-          </div>
-          <div style={{marginBottom:8}}>
-            <div className="muted small">You ({state.playerValue})</div>
-            <div className="cards">{state.player.map(renderCard)}</div>
-          </div>
-          {state.over && <div className={state.payoutKopecks>state.betKopecks ? 'success' : state.payoutKopecks===state.betKopecks ? 'notice' : 'error'}>
-            {state.result} {state.payoutKopecks ? ` - ${fmt(state.payoutKopecks)}` : ''}
+          <div style={{marginBottom:10}}><div className="muted small">Dealer ({res.outcome.dealerValue})</div><div className="cards">{dealer.map((c:any,i:number)=>card(c, splitAt+i, i))}</div></div>
+          <div style={{marginBottom:10}}><div className="muted small">You ({res.outcome.playerValue})</div><div className="cards">{player.map((c:any,i:number)=>card(c, i, i))}</div></div>
+          {res.done && <div className={res.payoutKopecks>0?'success':'notice'} style={{marginBottom:10}}>
+            {res.outcome.result === 'player_bust' ? t('player_bust') : res.outcome.result === 'dealer_bust' ? t('dealer_bust') : (res.outcome.result === 'push' ? t('push') : res.outcome.result)}. {res.payoutKopecks>0?`${langMsg(t,'you_won')}: ${fmt(res.payoutKopecks)}`:''}
           </div>}
         </>
       )}
-      <BetInput value={bet} onChange={setBet} t={t} />
-      <div className="row">
-        {(!state || state.over) && <button className="btn block" disabled={busy} onClick={start}>{t('deal')}</button>}
-        {state && !state.over && <>
+      {!roundId ? (
+        <>
+          <BetInput value={bet} onChange={setBet} t={t} />
+          <button className="btn block" disabled={busy} onClick={deal}>{busy?'...' : t('deal')}</button>
+        </>
+      ) : (
+        <div className="row">
           <button className="btn" disabled={busy} onClick={()=>act('hit')}>{t('hit')}</button>
           <button className="btn secondary" disabled={busy} onClick={()=>act('stand')}>{t('stand')}</button>
-          <button className="btn secondary" disabled={busy || state.player?.length!==2} onClick={()=>act('double')}>{t('double')}</button>
-        </>}
-      </div>
+          <button className="btn gold" disabled={busy} onClick={()=>act('double')}>{t('double')}</button>
+        </div>
+      )}
       <p className="muted small" style={{marginTop:10}}>Blackjack pays 3:2. Dealer stands on 17.</p>
     </div>
   );
@@ -883,10 +964,41 @@ function WheelGame({ onBalance, t }: { onBalance:(n:number)=>void; t:(k:string)=
 }
 
 function EmojiGame({ kind, icon, title, onBalance, t }: { kind:string; icon:string; title:string; onBalance:(n:number)=>void; t:(k:string)=>string }) {
-  const [bet,setBet]=useState(100); const [res,setRes]=useState<any>(null); const [err,setErr]=useState<string|null>(null); const [busy,setBusy]=useState(false);
-  const play=async()=>{ setBusy(true); setErr(null); haptic('medium'); try{ const r=await api<any>('/api/games/emoji/play',{method:'POST', body: JSON.stringify({betRub:bet, kind})}); setRes(r.result); onBalance(r.balanceKopecks); if(r.result.payoutKopecks>0) haptic('success'); else haptic('light'); }catch(e:any){setErr(e.message); haptic('error');}finally{setBusy(false);} };
-  const rules:Record<string,string>={dice:'Win on 4-6 (x1.94)', darts:'Win on 5-6 (x2.9)', bowling:'Win on 5-6 (x2.9)', football:'Win on 4-5 (x2.4)', basketball:'Win on 4-5 (x2.4)'};
-  return <div className="card"><h2>{icon} {title}</h2>{err&&<div className="error">{err}</div>}<div className="big-result">{icon} {res?.outcome?.value ?? '?'}</div>{res&&<div className={res.payoutKopecks>0?'success':'error'}>{res.payoutKopecks>0?`${langMsg(t,'you_won')}: ${fmt(res.payoutKopecks)} (x${res.multiplier})`:`${langMsg(t,'you_lost')}: ${fmt(res.betKopecks)}`}</div>}<BetInput value={bet} onChange={setBet} t={t} /><button className="btn block" disabled={busy} onClick={play}>{busy?'...' : t('play')}</button><p className="muted small" style={{marginTop:10}}>{rules[kind]}. Result from server-side RNG.</p></div>;
+  const [bet, setBet] = useState(100);
+  const [res, setRes] = useState<any>(null);
+  const [err, setErr] = useState<string|null>(null);
+  const [busy, setBusy] = useState(false);
+  const [rolling, setRolling] = useState(false);
+  const [display, setDisplay] = useState(icon);
+  const [rot, setRot] = useState(0);
+  const play = async () => {
+    setBusy(true); setRolling(true); setErr(null); setRes(null); haptic('medium');
+    const icons:Record<string,string[]> = { dice:['1','2','3','4','5','6'], dart:[icon,'\u{1F3AF}'], bowling:[icon,'\u{1F3B3}'], football:[icon,'\u26BD'], basketball:[icon,'\u{1F3C0}'] };
+    const arr = icons[kind] || [icon];
+    const iv = setInterval(()=>{ setDisplay(arr[Math.floor(Math.random()*arr.length)]); setRot(r=>r+45); }, 90);
+    try {
+      const r = await api<any>('/api/games/emoji/play', { method:'POST', body: JSON.stringify({ betRub: bet, kind }) });
+      setTimeout(()=>{
+        clearInterval(iv); setRolling(false); setRot(360);
+        setDisplay(String(r.result.outcome.value));
+        setRes(r.result); onBalance(r.balanceKopecks); haptic(r.result.payoutKopecks>0?'success':'light'); setBusy(false);
+      }, 900);
+    } catch(e:any){ clearInterval(iv); setRolling(false); setBusy(false); setErr(e.message); haptic('error'); }
+  };
+  return (
+    <div className="card">
+      <h2>{title}</h2>
+      {err && <div className="error">{err}</div>}
+      <div style={{display:'flex',justifyContent:'center',margin:'12px 0 16px',perspective:700}}>
+        <div style={{width:110,height:110,borderRadius:24,background:'linear-gradient(145deg,#1f2937,#0b1220)',display:'flex',alignItems:'center',justifyContent:'center',fontSize:48,boxShadow:'0 10px 30px rgba(0,0,0,.35)',transform:`rotateY(${rot}deg) rotateX(${rolling ? rot/2 : 0}deg)`,transition: rolling ? 'transform .09s linear' : 'transform .35s cubic-bezier(.2,.8,.2,1)'}}>
+          {display}
+        </div>
+      </div>
+      {res && <div className={res.payoutKopecks>0?'success':'notice'} style={{marginBottom:12}}>{icon} <b className="num">{res.outcome.value}</b> {res.payoutKopecks>0?`- ${langMsg(t,'you_won')}: ${fmt(res.payoutKopecks)}`:`- ${langMsg(t,'you_lost')}`}</div>}
+      <BetInput value={bet} onChange={setBet} t={t} />
+      <button className="btn block" disabled={busy} onClick={play}>{busy?'...' : t('play')}</button>
+    </div>
+  );
 }
 
 function WalletTab({ user, onBalance, refreshMe, t }: { user:User|null; onBalance:(n:number)=>void; refreshMe:()=>Promise<void>; t:(k:string)=>string }) {

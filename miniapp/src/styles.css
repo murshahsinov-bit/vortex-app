@@ -279,3 +279,15 @@ button,input,select,textarea{font:inherit}
 input[type=number]{appearance:textfield}
 hr.sep{border:0;border-top:1px solid var(--border-soft);margin:14px 0}
 .num{font-family:'JetBrains Mono', ui-monospace, monospace;font-variant-numeric:tabular-nums}
+
+/* Animations */
+@keyframes slotBounce { from { transform: translateY(-6px); } to { transform: translateY(6px); } }
+@keyframes cardDeal { from { transform: translateY(-30px) rotateY(90deg) scale(.8); opacity:0; } to { transform: translateY(0) rotateY(0) scale(1); opacity:1; } }
+@keyframes cardFlip { from { transform: rotateY(90deg); opacity:.5; } to { transform: rotateY(0); opacity:1; } }
+@keyframes mineFlip { from { transform: perspective(400px) rotateY(90deg) scale(.9); } to { transform: perspective(400px) rotateY(0) scale(1); } }
+@keyframes mineBoom { 0%{ transform: scale(1); } 30%{ transform: scale(1.25); box-shadow:0 0 0 rgba(239,68,68,0);} 60%{ transform: scale(.95); box-shadow:0 0 24px rgba(239,68,68,.8);} 100%{ transform: scale(1); box-shadow:0 0 12px rgba(239,68,68,.35);} }
+.mine-tile.safe { animation: mineFlip .28s ease; }
+.mine-tile.boom { animation: mineBoom .35s ease; background: radial-gradient(circle at 30% 30%, #f87171, #7f1d1d) !important; }
+.reel.spinning span { display:inline-block; }
+.playing-card { transition: transform .2s ease; }
+.playing-card.back { background: linear-gradient(145deg,#334155,#0f172a); color:#94a3b8; }

@@ -7,3 +7,4 @@
 2026-12-20 13:12:58 | Removed Spanish (ES) from bot/miniapp; RU onboarding/messages made Russian-first. Encoding check/typecheck/build passed. Worker deployed. Pushed main.
 2026-12-20 13:21:40 | Fixed expired-code flow (auto-resend + resend button), added /reset_me admin command, reset test user (D1 delete), deployed worker, pushed.
 2026-12-20 13:41:45 | Fixed 6 bugs: wallet config/providers (no manual TON), rates fallback (CoinGecko+Bybit+defaults), miniapp asset paths BASE_URL, RU/EN i18n keys, bot /bonus+/give + RU messages, refreshed game SVGs; checks/typecheck/build passed; worker deployed; pushed.
+2026-12-20 14:04:08 | Added game animations (slots/dice/emoji/roulette/blackjack/mines/css), removed chat games from bot (/play -> miniapp button), fixed RU labels and back arrow; encoding/typecheck/build passed; worker deployed; pushed.
