@@ -13,3 +13,6 @@ miniapp/.env
 *.tsbuildinfo
 miniapp/tsconfig.tsbuildinfo
 worker/tsconfig.tsbuildinfo
+
+.tools/
+../.tools/

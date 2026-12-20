@@ -1,2 +1,3 @@
 ﻿[2026-12-20 11:38:49] Started: completing Vortex TG casino build+deploy (design refresh, build, GitHub/Pages/webhook).
 [2026-12-20 11:49:56] Updated miniapp design (dark luxury/cyber-neon, RU/EN locales, RUB format, haptics, Crash/Plinko canvas, Mines flip animation, safe-area). Built miniapp (npm run build) successfully.
+[2026-12-20 11:50:54] Git repo initialized and initial commit created. gh CLI not installed and no GITHUB_TOKEN/GH_TOKEN in env; repo creation/Pages/remote secrets require manual gh auth or GitHub UI steps. BOT_TOKEN not found in worker/.dev.vars; webhook curl not executed.
