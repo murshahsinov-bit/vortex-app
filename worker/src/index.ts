@@ -166,7 +166,7 @@ app.post('/api/user/language', async (c) => {
   const user = await requireUser(c); if (user instanceof Response) return user;
   const body = await c.req.json().catch(()=>({}));
   const lang = String(body.languageCode || 'en').toLowerCase();
-  if (!['en','ru','es'].includes(lang)) return c.json({ error: 'Unsupported language' }, 400);
+  if (!['en','ru'].includes(lang)) return c.json({ error: 'Unsupported language' }, 400);
   await c.env.DB.prepare('UPDATE users SET language_code=? WHERE id=?').bind(lang, user.id).run();
   return c.json({ ok:true, languageCode: lang });
 });
@@ -1083,7 +1083,7 @@ const TERMS_TEXT = `Vortex Casino - Rules
 
 By pressing the button below you confirm you are 18+ and accept these rules.`;
 
-function tr(lang: string, en: string, ru: string, es: string) { return lang === 'ru' ? ru : lang === 'es' ? es : en; }
+function tr(lang: string, en: string, ru: string, _es?: string) { return lang === 'ru' ? ru : en; }
 
 async function sendTermsMessage(env: Env, chatId: number | string, lang: string) {
   await sendMessage(env.BOT_TOKEN!, chatId, TERMS_TEXT, {
@@ -1110,11 +1110,14 @@ async function sendCodePrompt(env: Env, chatId: number | string, lang: string) {
 async function sendMainMenu(env: Env, chatId: number | string, lang: string, name: string) {
   const webappUrl = env.WEBAPP_URL || 'https://example.com';
   const text = tr(lang,
-    `Welcome to ${env.APP_NAME || 'Vortex Casino'}, ${name}!\n\nYour account is verified. Real-money play in RUB (₽), crypto deposits/withdrawals.\n\nTap below to open the mini app:`,
-    `Welcome to ${env.APP_NAME || 'Vortex Casino'}, ${name}!\n\nYour account is verified. Real-money play in RUB (₽), crypto deposits/withdrawals.\n\nTap below to open the mini app:`,
-    `Bienvenido a ${env.APP_NAME || 'Vortex Casino'}, ${name}!\n\nSu cuenta esta verificada. Juego con dinero real en RUB (₽), depositos/retiros cripto.\n\nAbra la mini app:`);
+    `Welcome to ${env.APP_NAME || 'Vortex Casino'}, ${name}!\n\nYour account is verified. Real-money play in RUB (₽), crypto deposits/withdrawals.\n\nOpen the mini app:`,
+    `Добро пожаловать в ${env.APP_NAME || "Vortex Casino"}, ${name}!
+
+Аккаунт подтверждён. Игра на реальные деньги в рублях (₽), пополнение и вывод в криптовалюте.
+
+Откройте мини-приложение:`);
   await sendMessage(env.BOT_TOKEN!, chatId, text, {
-    reply_markup: { inline_keyboard: [[{ text: tr(lang,'🎰 Open Casino','🎰 Открыть казино','🎰 Abrir casino'), web_app: { url: webappUrl } }], [{ text: tr(lang,'Wallet','Wallet','Billetera'), web_app: { url: webappUrl + '?tab=wallet' } }, { text: tr(lang,'Profile','Profile','Perfil'), web_app: { url: webappUrl + '?tab=profile' } }]] }
+    reply_markup: { inline_keyboard: [[{ text: tr(lang,'Open Casino','🎰 Открыть казино'), web_app: { url: webappUrl } }], [{ text: tr(lang,'Wallet','💳 Кошелёк'), web_app: { url: webappUrl + '?tab=wallet' } }, { text: tr(lang,'Profile','👤 Профиль'), web_app: { url: webappUrl + '?tab=profile' } }]] }
   });
 }
 function parseDob(input: string): string | null {
@@ -1151,9 +1154,9 @@ app.post('/api/bot/webhook', async (c) => {
       const chatId = cq.message?.chat?.id;
       if (data.startsWith('lang:')) {
         const lang = data.split(':')[1];
-        if (['en','ru','es'].includes(lang)) {
+        if (['en','ru'].includes(lang)) {
           await c.env.DB.prepare('UPDATE users SET language_code=? WHERE telegram_id=?').bind(lang, fromId).run();
-          const msgMap:any = {en:'Language: English', ru:'Language: Russian', es:'Language: Spanish'};
+          const msgMap:any = {en:'Language: English 🇺🇸', ru:'Язык: Русский 🇷🇺'};
           await answerCallbackQuery(c.env.BOT_TOKEN!, cq.id, msgMap[lang] || 'OK');
           try { if (chatId) await editMessageText(c.env.BOT_TOKEN!, chatId, cq.message.message_id, msgMap[lang]); } catch {}
           const u = await getUserByTelegramId(c.env.DB, fromId);
@@ -1273,7 +1276,7 @@ app.post('/api/bot/webhook', async (c) => {
       await c.env.DB.prepare("UPDATE users SET phone_number=?, is_verified=0, verification_code=?, code_expires_at=? WHERE telegram_id=?").bind(phone, code, expiresAt, fromId).run();
       await sendMessage(c.env.BOT_TOKEN!, chatId, tr(lang,
         `Phone confirmed: ${phone.slice(0,3)}***${phone.slice(-2)}\n\nYour 6-digit verification code: <code>${code}</code>\nValid for 10 minutes. Enter this code here in chat.`,
-        `Phone confirmed: ${phone.slice(0,3)}***${phone.slice(-2)}\n\nYour 6-digit verification code: <code>${code}</code>\nValid for 10 minutes. Enter this code here in chat.`,
+        `\u0422\u0435\u043B\u0435\u0444\u043E\u043D \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0451\u043D: ${phone.slice(0,3)}***${phone.slice(-2)}\n\n\u0412\u0430\u0448 6-\u0437\u043D\u0430\u0447\u043D\u044B\u0439 \u043A\u043E\u0434 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043D\u0438\u044F: <code>${code}</code>\n\u0414\u0435\u0439\u0441\u0442\u0432\u0443\u0435\u0442 10 \u043C\u0438\u043D\u0443\u0442. \u0412\u0432\u0435\u0434\u0438\u0442\u0435 \u0435\u0433\u043E \u0432 \u044D\u0442\u043E\u0442 \u0447\u0430\u0442.`,
         `Telefono confirmado: ${phone.slice(0,3)}***${phone.slice(-2)}\n\nSu codigo de 6 digitos: <code>${code}</code>\nValido por 10 minutos. Ingrese este codigo aqui en el chat.`), { reply_markup: { remove_keyboard: true } });
       return c.json({ ok:true });
     }
@@ -1288,7 +1291,7 @@ app.post('/api/bot/webhook', async (c) => {
       await createOrUpdateUser(c.env.DB, { id: tgUser.id, username: tgUser.username, first_name: tgUser.first_name, last_name: tgUser.last_name }, ref);
       const u = (await getUserByTelegramId(c.env.DB, fromId))!;
       if (!existing) {
-        await sendMessage(c.env.BOT_TOKEN!, chatId, `Welcome to ${c.env.APP_NAME || 'Vortex Casino'}!\n\nPlease choose your language / Выберите язык / Elige tu idioma:`, {
+        await sendMessage(c.env.BOT_TOKEN!, chatId, `Welcome to ${c.env.APP_NAME || 'Vortex Casino'}!\n\nPlease choose your language / Выберите язык:`, {
           reply_markup: { inline_keyboard: [[{ text: '🇺🇸 English', callback_data: 'lang:en' }, { text: '🇷🇺 Русский', callback_data: 'lang:ru' }], [{ text: '🇪🇸 Espanol', callback_data: 'lang:es' }]] }
         });
         return c.json({ ok: true });
