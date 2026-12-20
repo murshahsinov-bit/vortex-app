@@ -291,3 +291,5 @@ hr.sep{border:0;border-top:1px solid var(--border-soft);margin:14px 0}
 .reel.spinning span { display:inline-block; }
 .playing-card { transition: transform .2s ease; }
 .playing-card.back { background: linear-gradient(145deg,#334155,#0f172a); color:#94a3b8; }
+
+@keyframes rpsShake { 0%{ transform: translateY(0) rotate(0);} 25%{ transform: translateY(-10px) rotate(-10deg);} 50%{ transform: translateY(0) rotate(0);} 75%{ transform: translateY(-8px) rotate(10deg);} 100%{ transform: translateY(0) rotate(0);} }

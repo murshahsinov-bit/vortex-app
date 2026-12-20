@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { api, getTg } from './api';
+import { Sfx } from './lib/sound';
 import en from './i18n/en.json';
 import ru from './i18n/ru.json';
 
@@ -12,6 +13,13 @@ const fmt = (kopecks:number) => `${(kopecks/100).toLocaleString('ru-RU', { minim
 const langDesc = (t:(k:string)=>string, key:string) => t(key + '_desc') || key;
 
 function haptic(kind: 'light'|'medium'|'heavy'|'rigid'|'soft'|'selection'|'success'|'warning'|'error') {
+  try {
+    if (kind === 'selection' || kind === 'light') Sfx.click();
+    else if (kind === 'medium' || kind === 'heavy') Sfx.spin();
+    else if (kind === 'success') Sfx.win();
+    else if (kind === 'error') Sfx.lose();
+    else if (kind === 'warning') Sfx.hit();
+  } catch {}
   try {
     const hf = tg()?.HapticFeedback;
     if (!hf) return;
@@ -39,9 +47,11 @@ export function App() {
   const [notice, setNotice] = useState<string | null>(null);
   const [activeGame, setActiveGame] = useState<string | null>(null);
   const [lang, setLang] = useState<'en'|'ru'>(() => (localStorage.getItem('lang') as any) || 'ru');
+  const [soundOn, setSoundOn] = useState<boolean>(() => localStorage.getItem('sound') !== 'off');
   const t = (k:string) => (I18N[lang] && I18N[lang][k]) || (I18N.en as any)[k] || k;
   const setLanguage = async (l:'en'|'ru') => { haptic('selection'); setLang(l); localStorage.setItem('lang', l); try { await api('/api/user/language', {method:'POST', body: JSON.stringify({languageCode:l})}); } catch {} };
 
+  useEffect(()=>{ Sfx.setEnabled(soundOn); }, []);
   const refreshMe = async () => {
     try { const r = await api<{ok:true; user:User}>('/api/me'); setUser(r.user); } catch {}
   };
@@ -84,6 +94,7 @@ export function App() {
           </div>
         </div>
         <div className="header-right">
+          <button className="lang-toggle" onClick={()=>{ const v=!soundOn; setSoundOn(v); localStorage.setItem('sound', v?'on':'off'); Sfx.setEnabled(v); Sfx.click(); }} title="Sound">{soundOn ? '🔊' : '🔇'}</button>
           <button className="lang-toggle" onClick={()=>setLanguage(lang === 'ru' ? 'en' : 'ru')}>{lang.toUpperCase()}</button>
           <div className="balance-pill">
             <div className="label">{t('balance')}</div>
@@ -951,16 +962,104 @@ function PlinkoGame({ onBalance, t }: { onBalance:(n:number)=>void; t:(k:string)
 }
 
 function RpsGame({ onBalance, t }: { onBalance:(n:number)=>void; t:(k:string)=>string }) {
-  const [bet,setBet]=useState(100); const [choice,setChoice]=useState<'rock'|'paper'|'scissors'>('rock'); const [res,setRes]=useState<any>(null); const [err,setErr]=useState<string|null>(null); const [busy,setBusy]=useState(false);
-  const play=async()=>{ setBusy(true); setErr(null); haptic('medium'); try{ const r=await api<any>('/api/games/rps/play',{method:'POST', body: JSON.stringify({betRub:bet, choice})}); setRes(r.result); onBalance(r.balanceKopecks); if(r.result.payoutKopecks>r.result.betKopecks) haptic('success'); else if(r.result.payoutKopecks>0) haptic('light'); else haptic('error'); }catch(e:any){setErr(e.message); haptic('error');}finally{setBusy(false);} };
-  const icon=(v:string)=>v==='rock'?'\u{1FAA8}':v==='paper'?'\u{1F4C4}':'\u2702\uFE0F';
-  return <div className="card"><h2>Rock Paper Scissors</h2>{err&&<div className="error">{err}</div>}{res&&<div className={res.payoutKopecks>res.betKopecks?'success':res.payoutKopecks>0?'notice':'error'}>{icon(res.outcome.choice)} vs {icon(res.outcome.housePick)} - {res.outcome.result.toUpperCase()} {res.payoutKopecks>0?`(${fmt(res.payoutKopecks)})`:''}</div>}<div className="row" style={{marginBottom:12}}>{(['rock','paper','scissors'] as const).map(c=><button key={c} className={`btn ${choice===c?'':'secondary'}`} onClick={()=>{ haptic('selection'); setChoice(c); }}>{icon(c)} {c}</button>)}</div><BetInput value={bet} onChange={setBet} t={t} /><button className="btn block" disabled={busy} onClick={play}>{busy?'...' : t('play')}</button><p className="muted small" style={{marginTop:10}}>47% win x2, 4% draw x1, 49% lose. House edge 2%.</p></div>;
+  const [bet, setBet] = useState(100);
+  const [choice, setChoice] = useState<'rock'|'paper'|'scissors'>('rock');
+  const [res, setRes] = useState<any>(null);
+  const [err, setErr] = useState<string|null>(null);
+  const [busy, setBusy] = useState(false);
+  const [shake, setShake] = useState(false);
+  const [showHands, setShowHands] = useState<{p:string;h:string}|null>(null);
+  const hand = (v:string) => v==='rock' ? '✊' : v==='paper' ? '✋' : '✌️';
+  const play = async () => {
+    setBusy(true); setErr(null); setRes(null); setShowHands(null); setShake(true); haptic('medium');
+    try {
+      const r = await api<any>('/api/games/rps/play', { method:'POST', body: JSON.stringify({ betRub: bet, choice }) });
+      setTimeout(()=>{
+        setShake(false);
+        setShowHands({p: hand(r.result.outcome.player), h: hand(r.result.outcome.house)});
+        setRes(r.result); onBalance(r.balanceKopecks); haptic(r.result.payoutKopecks>0?'success':'light'); setBusy(false);
+      }, 900);
+    } catch(e:any){ setShake(false); setErr(e.message); haptic('error'); setBusy(false); }
+  };
+  return (
+    <div className="card">
+      <h2>Rock Paper Scissors</h2>
+      {err && <div className="error">{err}</div>}
+      <div style={{display:'flex',justifyContent:'space-around',alignItems:'center',margin:'10px 0 16px',fontSize:56}}>
+        <div style={{textAlign:'center'}}>
+          <div style={{fontSize:12,color:'#94a3b8',marginBottom:6}}>You</div>
+          <div style={{display:'inline-block',animation: shake ? 'rpsShake .25s infinite' : 'none'}}>{showHands ? showHands.p : '✊'}</div>
+        </div>
+        <div style={{fontSize:20,color:'#94a3b8'}}>VS</div>
+        <div style={{textAlign:'center'}}>
+          <div style={{fontSize:12,color:'#94a3b8',marginBottom:6}}>House</div>
+          <div style={{display:'inline-block',animation: shake ? 'rpsShake .25s infinite' : 'none',transform:'scaleX(-1)'}}>{showHands ? showHands.h : '✊'}</div>
+        </div>
+      </div>
+      {res && <div className={res.payoutKopecks>0?'success':(res.result.outcome.result==='draw'?'notice':'error')} style={{marginBottom:12}}>
+        {res.result.outcome.result.toUpperCase()}. {res.payoutKopecks>0?`${langMsg(t,'you_won')}: ${fmt(res.payoutKopecks)}`:''}
+      </div>}
+      <div className="row" style={{marginBottom:12}}>
+        {(['rock','paper','scissors'] as const).map(c=> (
+          <button key={c} className={`btn ${choice===c?'':'secondary'}`} onClick={()=>{ haptic('selection'); setChoice(c); }}>{c==='rock'?'Rock':c==='paper'?'Paper':'Scissors'}</button>
+        ))}
+      </div>
+      <BetInput value={bet} onChange={setBet} t={t} />
+      <button className="btn block" disabled={busy} onClick={play}>{busy?'...' : t('play')}</button>
+    </div>
+  );
 }
 
 function WheelGame({ onBalance, t }: { onBalance:(n:number)=>void; t:(k:string)=>string }) {
-  const [bet,setBet]=useState(100); const [choice,setChoice]=useState(1); const [res,setRes]=useState<any>(null); const [err,setErr]=useState<string|null>(null); const [busy,setBusy]=useState(false);
-  const play=async()=>{ setBusy(true); setErr(null); haptic('medium'); try{ const r=await api<any>('/api/games/wheel/spin',{method:'POST', body: JSON.stringify({betRub:bet, choice})}); setRes(r.result); onBalance(r.balanceKopecks); if(r.result.outcome.win) haptic('success'); else haptic('error'); }catch(e:any){setErr(e.message); haptic('error');}finally{setBusy(false);} };
-  return <div className="card"><h2>Wheel 1/2/3</h2>{err&&<div className="error">{err}</div>}{res&&<div className={res.outcome.win?'success':'error'}>Sector <span className="num">{res.outcome.resultSector}</span> - {res.outcome.win?`${langMsg(t,'you_won')}: ${fmt(res.payoutKopecks)} (x3)`: langMsg(t,'you_lost')}</div>}<div className="row" style={{marginBottom:12}}>{[1,2,3].map(n=><button key={n} className={`btn ${choice===n?'':'secondary'}`} onClick={()=>{ haptic('selection'); setChoice(n); }}>{n}</button>)}</div><BetInput value={bet} onChange={setBet} t={t} /><button className="btn block" disabled={busy} onClick={play}>{busy?'...' : t('spin')}</button><p className="muted small" style={{marginTop:10}}>32% win chance, payout x3. House edge 4%.</p></div>;
+  const [bet, setBet] = useState(100);
+  const [choice, setChoice] = useState(1);
+  const [res, setRes] = useState<any>(null);
+  const [err, setErr] = useState<string|null>(null);
+  const [busy, setBusy] = useState(false);
+  const [angle, setAngle] = useState(0);
+  const play = async () => {
+    setBusy(true); setErr(null); setRes(null); haptic('medium');
+    try {
+      const r = await api<any>('/api/games/sectors/play', { method:'POST', body: JSON.stringify({ betRub: bet, choice }) });
+      const sector = Number(r.result.outcome.resultSector || 1); // 1-3
+      const seg = 120;
+      const target = 360*5 + (360 - ((sector-1)*seg + seg/2));
+      setAngle(a => a + target - (a%360));
+      setTimeout(()=>{ setRes(r.result); onBalance(r.balanceKopecks); haptic(r.result.payoutKopecks>0?'success':'light'); setBusy(false); }, 2600);
+    } catch(e:any){ setErr(e.message); haptic('error'); setBusy(false); }
+  };
+  const labels = ['1','2','3'];
+  const colors = ['#7c3aed','#ef4444','#22c55e'];
+  return (
+    <div className="card">
+      <h2>Wheel 1/2/3</h2>
+      {err&&<div className="error">{err}</div>}
+      <div style={{display:'flex',justifyContent:'center',margin:'8px 0 12px',position:'relative'}}>
+        <div style={{position:'absolute',top:-2,left:'50%',transform:'translateX(-50%)',width:0,height:0,borderLeft:'10px solid transparent',borderRight:'10px solid transparent',borderTop:'18px solid #fbbf24',zIndex:5}} />
+        <div style={{width:240,height:240,borderRadius:'50%',border:'6px solid #f59e0b',position:'relative',overflow:'hidden',transform:`rotate(${angle}deg)`,transition: busy?'transform 2.5s cubic-bezier(.12,.8,.1,1)':'none',boxShadow:'0 0 24px rgba(124,58,237,.25)'}}>
+          <svg viewBox="0 0 200 200" style={{width:'100%',height:'100%'}}>
+            {[0,1,2].map(i=>{
+              const a1=(i*120-90)*Math.PI/180, a2=((i+1)*120-90)*Math.PI/180;
+              const x1=100+100*Math.cos(a1), y1=100+100*Math.sin(a1);
+              const x2=100+100*Math.cos(a2), y2=100+100*Math.sin(a2);
+              const mid=((i+0.5)*120-90)*Math.PI/180;
+              const tx=100+55*Math.cos(mid), ty=100+55*Math.sin(mid);
+              return <g key={i}>
+                <path d={`M100 100 L ${x1} ${y1} A 100 100 0 0 1 ${x2} ${y2} Z`} fill={colors[i]} stroke="#0b1020" strokeWidth="2" />
+                <text x={tx} y={ty} fill="#fff" fontSize="28" fontWeight="900" textAnchor="middle" dominantBaseline="middle">{labels[i]}</text>
+              </g>;
+            })}
+            <circle cx="100" cy="100" r="16" fill="#111827" stroke="#fbbf24" strokeWidth="2" />
+          </svg>
+        </div>
+      </div>
+      {res&&<div className={res.outcome.win?'success':'error'} style={{marginBottom:10}}>Sector <span className="num">{res.outcome.resultSector}</span> - {res.outcome.win?`${langMsg(t,'you_won')}: ${fmt(res.payoutKopecks)} (x3)`: langMsg(t,'you_lost')}</div>}
+      <div className="row" style={{marginBottom:12}}>{[1,2,3].map(n=><button key={n} className={`btn ${choice===n?'':'secondary'}`} onClick={()=>{ haptic('selection'); setChoice(n); }}>{n}</button>)}</div>
+      <BetInput value={bet} onChange={setBet} t={t} />
+      <button className="btn block" disabled={busy} onClick={play}>{busy?'...' : t('spin')}</button>
+      <p className="muted small" style={{marginTop:10}}>32% win chance, payout x3. House edge 4%.</p>
+    </div>
+  );
 }
 
 function EmojiGame({ kind, icon, title, onBalance, t }: { kind:string; icon:string; title:string; onBalance:(n:number)=>void; t:(k:string)=>string }) {
@@ -968,33 +1067,164 @@ function EmojiGame({ kind, icon, title, onBalance, t }: { kind:string; icon:stri
   const [res, setRes] = useState<any>(null);
   const [err, setErr] = useState<string|null>(null);
   const [busy, setBusy] = useState(false);
-  const [rolling, setRolling] = useState(false);
-  const [display, setDisplay] = useState(icon);
-  const [rot, setRot] = useState(0);
+  const canvasRef = useRef<HTMLCanvasElement|null>(null);
+  const raf = useRef<number>(0);
+  useEffect(()=>()=>cancelAnimationFrame(raf.current),[]);
+
+  const drawScene = (value:number, win:boolean) => {
+    const c = canvasRef.current; if(!c) return;
+    const ctx = c.getContext('2d'); if(!ctx) return;
+    const W=c.width, H=c.height;
+    const t0 = performance.now();
+    const duration = 1400;
+
+    const drawDarts = (p:number) => {
+      ctx.clearRect(0,0,W,H);
+      ctx.fillStyle='#0b1220'; ctx.fillRect(0,0,W,H);
+      const cx=W*0.68, cy=H*0.52, R=Math.min(W,H)*0.28;
+      const rings = ['#ef4444','#f8fafc','#ef4444','#111827','#22c55e'];
+      for(let i=5;i>=1;i--){ ctx.beginPath(); ctx.arc(cx,cy,R*i/5,0,Math.PI*2); ctx.fillStyle=rings[i-1]; ctx.fill(); }
+      ctx.strokeStyle='rgba(255,255,255,.25)';
+      for(let i=1;i<=5;i++){ ctx.beginPath(); ctx.arc(cx,cy,R*i/5,0,Math.PI*2); ctx.stroke(); }
+      ctx.fillStyle='#fbbf24'; ctx.beginPath(); ctx.arc(cx,cy,R*0.12,0,Math.PI*2); ctx.fill();
+      const ringIndex = Math.max(0, Math.min(5, 6 - value));
+      const targetR = (ringIndex + 0.5) * (R/5);
+      const ang = -Math.PI/3 + (value*0.35);
+      const tx = cx + Math.cos(ang)*targetR*0.7;
+      const ty = cy + Math.sin(ang)*targetR*0.7;
+      const startX=W*0.12, startY=H*0.75;
+      const pp = Math.min(1, p/0.75);
+      const ease = 1 - Math.pow(1-pp,3);
+      const dx = startX + (tx-startX)*ease;
+      const dy = startY + (ty-startY)*ease - Math.sin(pp*Math.PI)*80;
+      const scale = 1.2 - 0.5*ease;
+      ctx.strokeStyle='rgba(251,191,36,.5)'; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(startX,startY); ctx.quadraticCurveTo((startX+tx)/2, (startY+ty)/2-80, dx, dy); ctx.stroke();
+      ctx.save(); ctx.translate(dx,dy); ctx.rotate(Math.atan2(ty-startY, tx-startX)); ctx.scale(scale,scale);
+      ctx.fillStyle='#fbbf24'; ctx.fillRect(-18,-2,36,4);
+      ctx.fillStyle='#94a3b8'; ctx.beginPath(); ctx.moveTo(18,0); ctx.lineTo(28,-5); ctx.lineTo(28,5); ctx.closePath(); ctx.fill();
+      ctx.fillStyle='#ef4444'; ctx.fillRect(-24,-8,6,16);
+      ctx.restore();
+      if (p>0.75){ const sp = (p-0.75)/0.25; for(let i=0;i<8;i++){ const a=i*Math.PI/4; const r2=sp*18; ctx.fillStyle='rgba(251,191,36,'+(1-sp)+')'; ctx.fillRect(tx+Math.cos(a)*r2, ty+Math.sin(a)*r2,2,2); } }
+      ctx.fillStyle='#fff'; ctx.font='bold 16px Inter,Arial'; ctx.fillText('Darts: '+value, 12, 24);
+    };
+
+    const drawBowling = (p:number) => {
+      ctx.clearRect(0,0,W,H);
+      ctx.fillStyle='#0b1220'; ctx.fillRect(0,0,W,H);
+      ctx.fillStyle='#7c4a1e'; ctx.fillRect(W*0.18, H*0.15, W*0.64, H*0.75);
+      ctx.fillStyle='#9a6232'; ctx.fillRect(W*0.22,H*0.15,W*0.56,H*0.75);
+      ctx.fillStyle='#334155'; ctx.fillRect(W*0.12,H*0.15,W*0.06,H*0.75); ctx.fillRect(W*0.82,H*0.15,W*0.06,H*0.75);
+      const pinBaseY = H*0.28; const pinCx = W*0.5;
+      const pinPos = [[0,0],[-10,14],[10,14],[-20,28],[0,28],[20,28],[-30,42],[-10,42],[10,42],[30,42]];
+      const knocked = Math.max(0, Math.min(10, value>=6?10: value>=5?8: value>=4?6: value>=3?4: value>=2?2:1));
+      const bp = Math.min(1, p/0.7);
+      const ballY = H*0.85 - (H*0.55)*bp;
+      const ballX = W*0.5 + Math.sin(bp*8)*10*(1-bp);
+      for(let i=0;i<10;i++){
+        const [ox,oy]=pinPos[i];
+        let px=pinCx+ox, py=pinBaseY+oy;
+        const isHit = i < knocked;
+        if (bp>0.65 && isHit){ const fp = (p-0.65)/0.35; px += (ox*0.8 + (i%2?18:-18)) * Math.min(1,fp*1.5); py += -Math.abs(18* Math.sin(fp*Math.PI)) - fp*10; }
+        ctx.fillStyle = (bp>0.65 && isHit) ? '#fca5a5' : '#f8fafc';
+        ctx.beginPath(); ctx.ellipse(px,py,7,12,0,0,Math.PI*2); ctx.fill();
+        ctx.fillStyle='#ef4444'; ctx.fillRect(px-6,py-2,12,3);
+      }
+      ctx.fillStyle='#2563eb'; ctx.beginPath(); ctx.arc(ballX, ballY, 16, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle='#0f172a'; ctx.beginPath(); ctx.arc(ballX-4,ballY-3,2.5,0,Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(ballX+4,ballY-4,2.5,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#fff'; ctx.font='bold 16px Inter,Arial'; ctx.fillText('Bowling: '+value, 12, 24);
+    };
+
+    const drawFootball = (p:number) => {
+      ctx.clearRect(0,0,W,H);
+      ctx.fillStyle='#0a2a14'; ctx.fillRect(0,0,W,H);
+      ctx.fillStyle='#14532d'; ctx.fillRect(0,H*0.55,W,H*0.45);
+      ctx.strokeStyle='#fff'; ctx.lineWidth=4; ctx.strokeRect(W*0.2,H*0.18,W*0.6,H*0.38);
+      ctx.strokeStyle='rgba(255,255,255,.2)'; ctx.lineWidth=1;
+      for(let x=W*0.2;x<=W*0.8;x+=20){ ctx.beginPath(); ctx.moveTo(x,H*0.18); ctx.lineTo(x,H*0.56); ctx.stroke(); }
+      for(let y=H*0.18;y<=H*0.56;y+=20){ ctx.beginPath(); ctx.moveTo(W*0.2,y); ctx.lineTo(W*0.8,y); ctx.stroke(); }
+      const kx = W*0.5 + (win? -W*0.12 : Math.sin(p*4)*W*0.12);
+      ctx.fillStyle='#f59e0b'; ctx.fillRect(kx-12,H*0.34,24,40);
+      ctx.fillStyle='#fde68a'; ctx.beginPath(); ctx.arc(kx,H*0.3,10,0,Math.PI*2); ctx.fill();
+      const bp=Math.min(1,p/0.75);
+      const startX=W*0.5, startY=H*0.88;
+      const goalX = win ? W*0.72 : W*0.5;
+      const goalY = win ? H*0.38 : H*0.33;
+      const bx = startX + (goalX-startX)*bp;
+      const by = startY + (goalY-startY)*bp - Math.sin(bp*Math.PI)*140;
+      ctx.fillStyle='rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(bx, H*0.9, 14*(1-bp*0.5), 5, 0,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(bx,by,13,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle='#111827'; ctx.lineWidth=1.5; ctx.stroke();
+      ctx.beginPath(); ctx.arc(bx,by,5,0,Math.PI*2); ctx.stroke();
+      if (win && p>0.8){ ctx.fillStyle='#22c55e'; ctx.font='bold 28px Arial'; ctx.fillText('GOAL!', W*0.42, H*0.15); }
+      ctx.fillStyle='#fff'; ctx.font='bold 16px Inter,Arial'; ctx.fillText('Football: '+value, 12, 24);
+    };
+
+    const drawBasketball = (p:number) => {
+      ctx.clearRect(0,0,W,H);
+      ctx.fillStyle='#111827'; ctx.fillRect(0,0,W,H);
+      ctx.fillStyle='#1f2937'; ctx.fillRect(0,H*0.65,W,H*0.35);
+      ctx.fillStyle='#e5e7eb'; ctx.fillRect(W*0.62,H*0.18,10,90);
+      ctx.strokeStyle='#ef4444'; ctx.lineWidth=2; ctx.strokeRect(W*0.55,H*0.22,60,50);
+      ctx.strokeStyle='#ef4444'; ctx.lineWidth=4; ctx.beginPath(); ctx.ellipse(W*0.48,H*0.35,38,10,0,0,Math.PI*2); ctx.stroke();
+      ctx.strokeStyle='rgba(255,255,255,.6)'; ctx.lineWidth=1;
+      for(let i=0;i<6;i++){ ctx.beginPath(); ctx.moveTo(W*0.44+i*16,H*0.35); ctx.lineTo(W*0.46+i*8,H*0.48); ctx.stroke(); }
+      const bp=Math.min(1,p/0.75);
+      const startX=W*0.15, startY=H*0.8;
+      const txp = win ? W*0.48 : W*0.44;
+      const typ = win ? H*0.42 : H*0.32;
+      const bx = startX + (txp-startX)*bp;
+      const by = startY + (typ-startY)*bp - Math.sin(bp*Math.PI)*180;
+      if (p>0.75 && win){
+        const dp=(p-0.75)/0.25; const bx2=W*0.48; const by2=H*0.42 + dp*40;
+        ctx.fillStyle='#f97316'; ctx.beginPath(); ctx.arc(bx2,by2,14,0,Math.PI*2); ctx.fill();
+      } else {
+        ctx.fillStyle='#f97316'; ctx.beginPath(); ctx.arc(bx,by,14,0,Math.PI*2); ctx.fill();
+        ctx.strokeStyle='#7c2d12'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(bx,by,14,0,Math.PI*2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(bx-14,by); ctx.lineTo(bx+14,by); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(bx,by-14); ctx.lineTo(bx,by+14); ctx.stroke();
+      }
+      if (!win && p>0.78){ ctx.fillStyle='#f87171'; ctx.font='bold 20px Arial'; ctx.fillText('MISS', W*0.42, H*0.18); }
+      ctx.fillStyle='#fff'; ctx.font='bold 16px Inter,Arial'; ctx.fillText('Basketball: '+value, 12, 24);
+    };
+
+    const step = (now:number) => {
+      const p = Math.min(1, (now - t0) / duration);
+      if (kind==='dart') drawDarts(p);
+      else if (kind==='bowling') drawBowling(p);
+      else if (kind==='football') drawFootball(p);
+      else if (kind==='basketball') drawBasketball(p);
+      if (p < 1) raf.current = requestAnimationFrame(step);
+    };
+    raf.current = requestAnimationFrame(step);
+  };
+
   const play = async () => {
-    setBusy(true); setRolling(true); setErr(null); setRes(null); haptic('medium');
-    const icons:Record<string,string[]> = { dice:['1','2','3','4','5','6'], dart:[icon,'\u{1F3AF}'], bowling:[icon,'\u{1F3B3}'], football:[icon,'\u26BD'], basketball:[icon,'\u{1F3C0}'] };
-    const arr = icons[kind] || [icon];
-    const iv = setInterval(()=>{ setDisplay(arr[Math.floor(Math.random()*arr.length)]); setRot(r=>r+45); }, 90);
+    setBusy(true); setErr(null); setRes(null); haptic('medium'); Sfx.throw();
     try {
       const r = await api<any>('/api/games/emoji/play', { method:'POST', body: JSON.stringify({ betRub: bet, kind }) });
-      setTimeout(()=>{
-        clearInterval(iv); setRolling(false); setRot(360);
-        setDisplay(String(r.result.outcome.value));
-        setRes(r.result); onBalance(r.balanceKopecks); haptic(r.result.payoutKopecks>0?'success':'light'); setBusy(false);
-      }, 900);
-    } catch(e:any){ clearInterval(iv); setRolling(false); setBusy(false); setErr(e.message); haptic('error'); }
+      const v = Number(r.result.outcome.value || 0);
+      const win = r.result.payoutKopecks > 0;
+      drawScene(v, win);
+      setTimeout(()=>{ setRes(r.result); onBalance(r.balanceKopecks); haptic(win?'success':'light'); setBusy(false); if(win) Sfx.win(); else Sfx.lose(); }, 1450);
+    } catch(e:any){ setBusy(false); setErr(e.message); haptic('error'); }
   };
+
+  const isScene = kind==='dart' || kind==='bowling' || kind==='football' || kind==='basketball';
+
   return (
     <div className="card">
       <h2>{title}</h2>
       {err && <div className="error">{err}</div>}
-      <div style={{display:'flex',justifyContent:'center',margin:'12px 0 16px',perspective:700}}>
-        <div style={{width:110,height:110,borderRadius:24,background:'linear-gradient(145deg,#1f2937,#0b1220)',display:'flex',alignItems:'center',justifyContent:'center',fontSize:48,boxShadow:'0 10px 30px rgba(0,0,0,.35)',transform:`rotateY(${rot}deg) rotateX(${rolling ? rot/2 : 0}deg)`,transition: rolling ? 'transform .09s linear' : 'transform .35s cubic-bezier(.2,.8,.2,1)'}}>
-          {display}
+      {isScene ? (
+        <canvas ref={canvasRef} width={520} height={300} style={{width:'100%', maxWidth:520, height:220, background:'#0b1220', borderRadius:12, display:'block', margin:'8px auto 12px'}} />
+      ) : (
+        <div style={{display:'flex',justifyContent:'center',margin:'12px 0 16px',perspective:700}}>
+          <div style={{width:110,height:110,borderRadius:24,background:'linear-gradient(145deg,#1f2937,#0b1220)',display:'flex',alignItems:'center',justifyContent:'center',fontSize:48,boxShadow:'0 10px 30px rgba(0,0,0,.35)'}}>
+            {icon}
+          </div>
         </div>
-      </div>
-      {res && <div className={res.payoutKopecks>0?'success':'notice'} style={{marginBottom:12}}>{icon} <b className="num">{res.outcome.value}</b> {res.payoutKopecks>0?`- ${langMsg(t,'you_won')}: ${fmt(res.payoutKopecks)}`:`- ${langMsg(t,'you_lost')}`}</div>}
+      )}
+      {res && <div className={res.payoutKopecks>0?'success':'notice'} style={{marginBottom:12}}>{icon} <b className="num">{res.outcome.value}</b> {res.payoutKopecks>0?('- ' + langMsg(t,'you_won') + ': ' + fmt(res.payoutKopecks)) : ('- ' + langMsg(t,'you_lost'))}</div>}
       <BetInput value={bet} onChange={setBet} t={t} />
       <button className="btn block" disabled={busy} onClick={play}>{busy?'...' : t('play')}</button>
     </div>
