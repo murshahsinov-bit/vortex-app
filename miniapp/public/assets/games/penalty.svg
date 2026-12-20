@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500">
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#061a10"/><stop offset="100%" stop-color="#0a2e18"/></linearGradient>
+  <filter id="glow"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <filter id="glow2"><feGaussianBlur stdDeviation="12" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="1"/></pattern>
+</defs>
+<rect width="800" height="500" rx="28" fill="url(#bg)"/>
+<rect width="800" height="500" rx="28" fill="url(#grid)"/>
+
+<rect x="150" y="120" width="500" height="260" rx="6" fill="none" stroke="#fff" stroke-width="6" opacity="0.9"/>
+<rect x="150" y="260" width="500" height="120" fill="rgba(34,197,94,0.12)"/>
+<rect x="300" y="230" width="200" height="150" fill="none" stroke="#fff" stroke-width="4"/>
+<circle cx="400" cy="380" r="28" fill="#fff" filter="url(#glow)"/>
+<circle cx="400" cy="380" r="28" fill="none" stroke="#111827" stroke-width="2"/>
+<path d="M400 352 L400 408 M372 380 L428 380" stroke="#111827" stroke-width="2"/>
+<text x="220" y="95" font-family="Arial Black,Arial" font-size="68" fill="#22c55e" font-weight="900" filter="url(#glow)">PENALTY</text>
+
+</svg>

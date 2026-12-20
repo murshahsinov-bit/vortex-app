@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500">
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#1a1008"/><stop offset="100%" stop-color="#2d1f10"/></linearGradient>
+  <filter id="glow"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <filter id="glow2"><feGaussianBlur stdDeviation="12" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="1"/></pattern>
+</defs>
+<rect width="800" height="500" rx="28" fill="url(#bg)"/>
+<rect width="800" height="500" rx="28" fill="url(#grid)"/>
+
+<circle cx="420" cy="270" r="170" fill="#1e293b" stroke="#e2e8f0" stroke-width="4"/>
+<circle cx="420" cy="270" r="130" fill="#ef4444"/>
+<circle cx="420" cy="270" r="90" fill="#f8fafc"/>
+<circle cx="420" cy="270" r="55" fill="#ef4444"/>
+<circle cx="420" cy="270" r="25" fill="#22c55e" filter="url(#glow)"/>
+<line x1="250" y1="120" x2="405" y2="255" stroke="#fbbf24" stroke-width="6" stroke-linecap="round"/>
+<polygon points="405,255 385,240 388,265" fill="#fbbf24"/>
+<text x="230" y="95" font-family="Arial Black,Arial" font-size="72" fill="#fbbf24" font-weight="900" filter="url(#glow)">DARTS</text>
+
+</svg>

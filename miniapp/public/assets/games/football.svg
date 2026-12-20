@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500">
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#06140a"/><stop offset="100%" stop-color="#10301a"/></linearGradient>
+  <filter id="glow"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <filter id="glow2"><feGaussianBlur stdDeviation="12" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="1"/></pattern>
+</defs>
+<rect width="800" height="500" rx="28" fill="url(#bg)"/>
+<rect width="800" height="500" rx="28" fill="url(#grid)"/>
+
+<circle cx="420" cy="280" r="140" fill="#f8fafc" filter="url(#glow)"/>
+<circle cx="420" cy="280" r="140" fill="none" stroke="#334155" stroke-width="5"/>
+<polygon points="420,220 465,252 448,305 392,305 375,252" fill="#111827"/>
+<polygon points="420,140 455,165 445,200 395,200 385,165" fill="none" stroke="#334155" stroke-width="4"/>
+<polygon points="560,280 525,315 485,300 485,260 525,245" fill="none" stroke="#334155" stroke-width="4"/>
+<polygon points="280,280 315,245 355,260 355,300 315,315" fill="none" stroke="#334155" stroke-width="4"/>
+<text x="180" y="100" font-family="Arial Black,Arial" font-size="68" fill="#86efac" font-weight="900" filter="url(#glow)">FOOTBALL</text>
+
+</svg>

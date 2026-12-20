@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500">
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#081226"/><stop offset="100%" stop-color="#102040"/></linearGradient>
+  <filter id="glow"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <filter id="glow2"><feGaussianBlur stdDeviation="12" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="1"/></pattern>
+</defs>
+<rect width="800" height="500" rx="28" fill="url(#bg)"/>
+<rect width="800" height="500" rx="28" fill="url(#grid)"/>
+
+<circle cx="420" cy="290" r="110" fill="#1d4ed8" filter="url(#glow)"/>
+<circle cx="390" cy="260" r="12" fill="#0f172a"/><circle cx="440" cy="255" r="12" fill="#0f172a"/><circle cx="415" cy="300" r="12" fill="#0f172a"/>
+<g fill="#f8fafc" filter="url(#glow)">
+<path d="M640 160 C610 160 600 200 605 250 L605 360 C605 390 625 400 650 400 C675 400 695 390 695 360 L695 250 C700 200 690 160 660 160 Z"/>
+<path d="M580 180 C550 180 540 220 545 265 L545 370 C545 395 565 405 590 405 C615 405 635 395 635 370 L635 265 C640 220 630 180 600 180 Z" opacity="0.9"/>
+</g>
+<text x="180" y="100" font-family="Arial Black,Arial" font-size="68" fill="#60a5fa" font-weight="900" filter="url(#glow)">BOWLING</text>
+
+</svg>

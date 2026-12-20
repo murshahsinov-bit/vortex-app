@@ -161,7 +161,7 @@ function GamesTab({ onBalance, activeGame, setActiveGame, t, lang }: { onBalance
     { id:'sectors', icon:'🎯', name:'Sectors', desc: langDesc(t,'sectors'), badge:'x3' },
     { id:'emoji', icon:'🎳', name:'Emoji', desc: langDesc(t,'emoji'), badge:'TG Dice' },
   ];
-  const cover = (id:string) => `/assets/games/${id}.svg`;
+  const cover = (id:string) => import.meta.env.BASE_URL + `assets/games/${id}.svg`;
   if (activeGame) {
     const g = games.find(x=>x.id===activeGame);
     return (
@@ -192,7 +192,7 @@ function GamesTab({ onBalance, activeGame, setActiveGame, t, lang }: { onBalance
   return (
     <div>
       <div className="hero-banner">
-        <img className="hero-bg" src="/assets/games/hero-bg.svg" alt="" />
+        <img className="hero-bg" src={import.meta.env.BASE_URL + 'assets/games/hero-bg.svg'} alt="" />
         <div className="hero-overlay" />
         <div className="hero-body">
           <h2>Vortex Casino</h2>
@@ -896,7 +896,7 @@ function WalletTab({ user, onBalance, refreshMe, t }: { user:User|null; onBalanc
   const [payUrl, setPayUrl] = useState<string|null>(null);
   const [lastInv, setLastInv] = useState<any>(null);
   const [provider, setProvider] = useState<'cryptobot'|'xrocket'>('cryptobot');
-  const [wdProvider, setWdProvider] = useState<'cryptobot'|'xrocket'|'manual'>('cryptobot');
+  const [wdProvider, setWdProvider] = useState<'cryptobot'|'xrocket'>('cryptobot');
   const [txHash, setTxHash] = useState('');
   const [tonAmount, setTonAmount] = useState(1);
   const [wdRub, setWdRub] = useState(1000);
@@ -955,68 +955,55 @@ function WalletTab({ user, onBalance, refreshMe, t }: { user:User|null; onBalanc
     <div>
       <div className="card">
         <h2>{t('wallet')}</h2>
-        <p className="muted">Balance is in RUB. Deposits and withdrawals are in crypto at the current rate.</p>
+        <p className="muted">{t("wallet_desc")}</p>
         {err && <div className="error">{err}</div>}
         {msg && <div className="success">{msg}</div>}
       </div>
 
       <div className="card">
         <h3>{t('deposit')} (Crypto Pay / xRocket)</h3>
-        {!cfg?.cryptobotEnabled && !cfg?.xrocketEnabled && <div className="notice">Crypto providers are not configured. Use TON manual deposit below.</div>}
+        {!cfg?.cryptobotEnabled && !cfg?.xrocketEnabled && <div className="notice">Crypto Pay / xRocket not available right now.</div>}
         <div className="split">
-          <div className="field"><label>Provider</label>
+          <div className="field"><label>{t("provider")}</label>
             <select className="input" value={provider} onChange={e=>{ haptic('selection'); setProvider(e.target.value as any); }}>
               {cfg?.cryptobotEnabled && <option value="cryptobot">Crypto Pay (@CryptoBot)</option>}
               {cfg?.xrocketEnabled && <option value="xrocket">xRocket Pay (@xRocket)</option>}
             </select>
           </div>
-          <div className="field"><label>Asset</label><select className="input" value={asset} onChange={e=>setAsset(e.target.value)}>{(cfg?.supportedAssets||['USDT','TON','BTC','ETH','LTC','USDC']).map((a:string)=><option key={a} value={a}>{a}</option>)}</select></div>
+          <div className="field"><label>{t("asset")}</label><select className="input" value={asset} onChange={e=>setAsset(e.target.value)}>{(cfg?.supportedAssets||['USDT','TON','BTC','ETH','LTC','USDC']).map((a:string)=><option key={a} value={a}>{a}</option>)}</select></div>
         </div>
-        <div className="field"><label>Amount (RUB)</label><input className="input num" type="number" min="100" step="50" value={amountRub} onChange={e=>setAmountRub(Number(e.target.value))} /></div>
+        <div className="field"><label>{t("amount_rub")}</label><input className="input num" type="number" min="100" step="50" value={amountRub} onChange={e=>setAmountRub(Number(e.target.value))} /></div>
         <div className="notice" style={{marginBottom:10}}>
-          {rate>0 ? <>Rate: 1 {asset} = <span className="num">{rate.toLocaleString('ru-RU')}</span> RUB. You pay: <b className="num">{cryptoAmount.toFixed(['BTC','ETH'].includes(asset)?8:['TON','LTC'].includes(asset)?4:2)} {asset}</b></> : 'Loading rate...'}
+          {rate>0 ? <>Rate: 1 {asset} = <span className="num">{rate.toLocaleString('ru-RU')}</span> RUB. You pay: <b className="num">{cryptoAmount.toFixed(['BTC','ETH'].includes(asset)?8:['TON','LTC'].includes(asset)?4:2)} {asset}</b></> : t('loading_rate')}
         </div>
         <div className="row">
           <button className="btn block" disabled={busy || (provider==='cryptobot' && !cfg?.cryptobotEnabled) || (provider==='xrocket' && !cfg?.xrocketEnabled)} onClick={depositCreate}>{t('deposit')}</button>
-          <button className="btn secondary" disabled={busy || !lastInv?.invoiceId} onClick={checkDeposit}>Check status</button>
+          <button className="btn secondary" disabled={busy || !lastInv?.invoiceId} onClick={checkDeposit}>{t("check_status")}</button>
         </div>
         {payUrl && <div className="notice" style={{marginTop:10}}>Payment link: <a href={payUrl} target="_blank" rel="noreferrer">{payUrl}</a></div>}
       </div>
 
-      <div className="card">
-        <h3>TON manual deposit</h3>
-        <p className="muted small">Send TON to the address and submit the transaction hash. The amount is credited at the current rate.</p>
-        <div className="field"><label>Wallet address</label><input className="input num" value={cfg?.tonAddress || 'Not configured (TON_WALLET_ADDRESS)'} readOnly /></div>
-        <div className="field"><label>Memo</label><input className="input" value={cfg?.tonMemo || ''} readOnly /></div>
-        <div className="split">
-          <div className="field"><label>Amount (TON)</label><input className="input num" type="number" min="0.1" step="0.1" value={tonAmount} onChange={e=>setTonAmount(Number(e.target.value))} /></div>
-          <div className="field"><label>Tx hash</label><input className="input" value={txHash} onChange={e=>setTxHash(e.target.value)} placeholder="Transaction hash" /></div>
-        </div>
-        {cfg?.rates?.TON ? <div className="notice" style={{marginBottom:10}}>Estimated credit: <b className="num">{fmt(Math.round(tonAmount * cfg.rates.TON * 100))}</b> (1 TON = {cfg.rates.TON.toLocaleString('ru-RU')} RUB)</div> : null}
-        <button className="btn secondary block" disabled={busy} onClick={submitTon}>Submit for review</button>
-      </div>
-
-      <div className="card">
+<div className="card">
         <h3>{t('withdraw')}</h3>
         <p className="muted small">Minimum depends on the asset. Crypto Pay/xRocket can send automatically. Manual requests are reviewed by admin.</p>
         <div className="split">
-          <div className="field"><label>Amount (RUB)</label><input className="input num" type="number" min="500" step="100" value={wdRub} onChange={e=>setWdRub(Number(e.target.value))} /></div>
-          <div className="field"><label>Asset</label><select className="input" value={wdCurrency} onChange={e=>setWdCurrency(e.target.value)}>{(cfg?.supportedAssets||['USDT','TON','BTC','ETH','LTC','USDC']).map((a:string)=><option key={a} value={a}>{a}</option>)}</select></div>
+          <div className="field"><label>{t("amount_rub")}</label><input className="input num" type="number" min="500" step="100" value={wdRub} onChange={e=>setWdRub(Number(e.target.value))} /></div>
+          <div className="field"><label>{t("asset")}</label><select className="input" value={wdCurrency} onChange={e=>setWdCurrency(e.target.value)}>{(cfg?.supportedAssets||['USDT','TON','BTC','ETH','LTC','USDC']).map((a:string)=><option key={a} value={a}>{a}</option>)}</select></div>
         </div>
         <div className="split">
-          <div className="field"><label>Method</label>
+          <div className="field"><label>{t('method')}</label>
             <select className="input" value={wdProvider} onChange={e=>setWdProvider(e.target.value as any)}>
               {cfg?.cryptobotEnabled && <option value="cryptobot">Crypto Pay (to @CryptoBot)</option>}
               {cfg?.xrocketEnabled && <option value="xrocket">xRocket (to @xRocket)</option>}
-              <option value="manual">Manual to wallet</option>
+              
             </select>
           </div>
-          <div className="field"><label>Network</label><select className="input" value={wdNetwork} onChange={e=>setWdNetwork(e.target.value)}>{(cfg?.networks||['TON','TRC20','BTC','ETH','BEP20','ERC20']).map((n:string)=><option key={n} value={n}>{n}</option>)}</select></div>
+          <div className="field"><label>{t('network')}</label><select className="input" value={wdNetwork} onChange={e=>setWdNetwork(e.target.value)}>{(cfg?.networks||['TON','TRC20','BTC','ETH','BEP20','ERC20']).map((n:string)=><option key={n} value={n}>{n}</option>)}</select></div>
         </div>
-        {wdProvider === 'manual' && <div className="field"><label>Wallet address</label><input className="input" value={wdAddress} onChange={e=>setWdAddress(e.target.value)} placeholder="Address" /></div>}
-        {wdProvider !== 'manual' && <div className="notice" style={{marginBottom:10}}>Sent to your Telegram-linked {wdProvider === 'cryptobot' ? 'CryptoBot' : 'xRocket'} account.</div>}
+        
+        <div className="notice" style={{marginBottom:10}}>{t('sent_to_telegram').replace('{provider}', wdProvider === 'cryptobot' ? 'CryptoBot' : 'xRocket')}</div>
         <div className="notice" style={{marginBottom:10}}>
-          {wdRate>0 ? <>Rate: 1 {wdCurrency} = <span className="num">{wdRate.toLocaleString('ru-RU')}</span> RUB. You receive: <b className="num">{wdCrypto.toFixed(['BTC','ETH'].includes(wdCurrency)?8:['TON','LTC'].includes(wdCurrency)?4:2)} {wdCurrency}</b></> : 'Loading rate...'}
+          {wdRate>0 ? <>{t('rate_label')}: 1 {wdCurrency} = <span className="num">{wdRate.toLocaleString('ru-RU')}</span> RUB. {t('you_pay')}: <b className="num">{wdCrypto.toFixed(['BTC','ETH'].includes(wdCurrency)?8:['TON','LTC'].includes(wdCurrency)?4:2)} {wdCurrency}</b></> : t('loading_rate')}
         </div>
         <button className="btn bad block" disabled={busy} onClick={withdraw}>{t('withdraw')}</button>
       </div>

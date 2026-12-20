@@ -540,8 +540,6 @@ app.get('/api/wallet/config', async (c) => {
     limits,
     cryptobotEnabled,
     xrocketEnabled,
-    tonAddress: c.env.TON_WALLET_ADDRESS || null,
-    tonMemo: `deposit:${user.telegram_id}`,
     supportedAssets: ['USDT','TON','BTC','ETH','LTC','USDC'],
     networks: ['TON','TRC20','BTC','ETH','BEP20','ERC20'],
     depositProviders: [
@@ -551,7 +549,6 @@ app.get('/api/wallet/config', async (c) => {
     withdrawProviders: [
       ...(cryptobotEnabled ? [{ id:'cryptobot', name:'Crypto Pay (to @CryptoBot)' }] : []),
       ...(xrocketEnabled ? [{ id:'xrocket', name:'xRocket Pay (to @xRocket)' }] : []),
-      { id:'manual', name:'Manual (wallet address)' },
     ],
   });
 });
@@ -746,6 +743,7 @@ app.post('/api/wallet/deposit/check', async (c) => {
 
 // TON/manual deposit submit (user sends TON and submits tx hash for admin verification)
 app.post('/api/wallet/deposit/ton/submit', async (c) => {
+  return c.json({ error: 'Manual TON deposits are disabled. Use Crypto Pay or xRocket.' }, 400);
   const user = await requireUser(c); if (user instanceof Response) return user;
   const body = await c.req.json().catch(() => ({}));
   const txHash = String(body.txHash || '').trim();
@@ -759,10 +757,10 @@ app.post('/api/wallet/deposit/ton/submit', async (c) => {
   if (exists) return c.json({ error: 'This tx hash was already submitted' }, 400);
   await c.env.DB.prepare("INSERT INTO payment_invoices (user_id,provider,invoice_id,amount_kopecks,crypto_amount,currency,asset,rate_rub_per_unit,status,payload_json) VALUES (?,'ton',?,?,?, 'CRYPTO','TON',?,'pending',?)")
     .bind(user.id, txHash, amountKopecks, String(amountCrypto), rate, JSON.stringify({ txHash, submittedBy: user.telegram_id, amountCrypto, rate })).run();
-  if (c.env.BOT_TOKEN) {
+    if (c.env.BOT_TOKEN) {
     const admins = (c.env.ADMIN_TELEGRAM_IDS || '').split(',').map(s=>s.trim()).filter(Boolean);
     for (const adminId of admins) {
-      try { await sendMessage(c.env.BOT_TOKEN, adminId, `ЁЯТО <b>TON deposit pending review</b>\nUser: @${user.username || user.telegram_id} (tg:${user.telegram_id})\nAmount: ${amountCrypto} TON (~${fmtRub(amountKopecks)})\nRate: 1 TON = ${rate.toFixed(2)} тВ╜\nTx: <code>${txHash}</code>\n\nPlease verify the transaction and credit manually in admin panel.`); } catch {}
+      try { await sendMessage(c.env.BOT_TOKEN as string, adminId, `TON deposit pending review\nUser: @${user.username || user.telegram_id} (tg:${user.telegram_id})\nAmount: ${amountCrypto} TON (~${fmtRub(amountKopecks)})\nTx: <code>${txHash}</code>`); } catch {}
     }
   }
   return c.json({ ok: true, status: 'pending', amountKopecks, amountRub: fromKopecks(amountKopecks), rate, message: 'Deposit submitted for review.' });
@@ -1091,33 +1089,39 @@ async function sendTermsMessage(env: Env, chatId: number | string, lang: string)
   });
 }
 async function sendNamePrompt(env: Env, chatId: number | string, lang: string) {
-  await sendMessage(env.BOT_TOKEN!, chatId, tr(lang,'Step 3/5 - Profile. Enter your name or nickname:','Step 3/5 - Profile. Enter your name or nickname:','Paso 3/5 - Perfil. Ingrese su nombre o apodo:'));
+  await sendMessage(env.BOT_TOKEN!, chatId, tr(lang,
+    'Step 3/5 - Enter your name or nickname:',
+    'Шаг 3/5 - Введите ваше имя или никнейм:'));
 }
 async function sendDobPrompt(env: Env, chatId: number | string, lang: string) {
-  await sendMessage(env.BOT_TOKEN!, chatId, tr(lang,'Enter your date of birth (DD.MM.YYYY or YYYY-MM-DD). You must be 18+:','Enter your date of birth (DD.MM.YYYY or YYYY-MM-DD). You must be 18+:','Ingrese su fecha de nacimiento (DD.MM.AAAA o AAAA-MM-DD). Debe tener 18+:'));
+  await sendMessage(env.BOT_TOKEN!, chatId, tr(lang,
+    'Enter your date of birth (DD.MM.YYYY). You must be 18+:',
+    'Введите дату рождения в формате ДД.ММ.ГГГГ (доступ строго 18+):'));
 }
 async function sendCountryPrompt(env: Env, chatId: number | string, lang: string) {
-  await sendMessage(env.BOT_TOKEN!, chatId, tr(lang,'Enter your country ISO-2 code (for example: RU, KZ, TR, BR):','Enter your country ISO-2 code (for example: RU, KZ, TR, BR):','Ingrese el codigo ISO-2 de su pais (por ejemplo: RU, KZ, TR, BR):'));
+  await sendMessage(env.BOT_TOKEN!, chatId, tr(lang,
+    'Enter your country code (for example: RU, KZ, BY, UZ):',
+    'Введите код вашей страны (например: RU, KZ, BY, UZ):'));
 }
 async function sendPhonePrompt(env: Env, chatId: number | string, lang: string) {
-  await sendMessage(env.BOT_TOKEN!, chatId, tr(lang,'Step 4/5 - Phone confirmation. Press the button below to share your Telegram phone number.','Step 4/5 - Phone confirmation. Press the button below to share your Telegram phone number.','Paso 4/5 - Confirmacion de telefono. Pulse el boton para compartir su numero de Telegram.'), {
-    reply_markup: { keyboard: [[{ text: tr(lang, '📱 Confirm phone number', '📱 Подтвердить номер телефона', '📱 Confirmar numero de telefono'), request_contact: true }]], resize_keyboard: true, one_time_keyboard: true }
+  await sendMessage(env.BOT_TOKEN!, chatId, tr(lang,
+    'Step 4/5 - Press the button below to confirm your Telegram phone number:',
+    'Шаг 4/5 - Нажмите кнопку ниже, чтобы подтвердить номер телефона Telegram:'), {
+    reply_markup: { keyboard: [[{ text: tr(lang, '📱 Confirm phone number', '📱 Подтвердить номер телефона'), request_contact: true }]], resize_keyboard: true, one_time_keyboard: true }
   });
 }
 async function sendCodePrompt(env: Env, chatId: number | string, lang: string) {
-  await sendMessage(env.BOT_TOKEN!, chatId, tr(lang,'Step 5/5 - Enter the 6-digit code I sent you in this chat:','Step 5/5 - Enter the 6-digit code I sent you in this chat:','Paso 5/5 - Ingrese el codigo de 6 digitos que le envie en este chat:'));
+  await sendMessage(env.BOT_TOKEN!, chatId, tr(lang,
+    'Step 5/5 - Enter the 6-digit code I sent you in this chat:',
+    'Шаг 5/5 - Введите 6-значный код подтверждения, который я отправил вам в этом чате:'));
 }
 async function sendMainMenu(env: Env, chatId: number | string, lang: string, name: string) {
   const webappUrl = env.WEBAPP_URL || 'https://example.com';
   const text = tr(lang,
     `Welcome to ${env.APP_NAME || 'Vortex Casino'}, ${name}!\n\nYour account is verified. Real-money play in RUB (₽), crypto deposits/withdrawals.\n\nOpen the mini app:`,
-    `Добро пожаловать в ${env.APP_NAME || "Vortex Casino"}, ${name}!
-
-Аккаунт подтверждён. Игра на реальные деньги в рублях (₽), пополнение и вывод в криптовалюте.
-
-Откройте мини-приложение:`);
+    `Добро пожаловать в ${env.APP_NAME || "Vortex Casino"}, ${name}!\n\nАккаунт подтверждён. Игра на реальные деньги в рублях (₽), пополнение и вывод в криптовалюте.\n\nОткройте мини-приложение:`);
   await sendMessage(env.BOT_TOKEN!, chatId, text, {
-    reply_markup: { inline_keyboard: [[{ text: tr(lang,'Open Casino','🎰 Открыть казино'), web_app: { url: webappUrl } }], [{ text: tr(lang,'Wallet','💳 Кошелёк'), web_app: { url: webappUrl + '?tab=wallet' } }, { text: tr(lang,'Profile','👤 Профиль'), web_app: { url: webappUrl + '?tab=profile' } }]] }
+    reply_markup: { inline_keyboard: [[{ text: tr(lang,'🎰 Open Casino','🎰 Открыть казино'), web_app: { url: webappUrl } }], [{ text: tr(lang,'💳 Wallet','💳 Кошелёк'), web_app: { url: webappUrl + '?tab=wallet' } }, { text: tr(lang,'👤 Profile','👤 Профиль'), web_app: { url: webappUrl + '?tab=profile' } }]] }
   });
 }
 function parseDob(input: string): string | null {
@@ -1136,10 +1140,10 @@ async function sendVerificationCode(env: Env, telegramId: string, chatId: number
   await env.DB.prepare("UPDATE users SET is_verified=0, verification_code=?, code_expires_at=? WHERE telegram_id=?").bind(code, expiresAt, telegramId).run();
   const masked = phone.slice(0,3) + '***' + phone.slice(-2);
   const text = lang === 'ru'
-    ? "Телефон подтверждён: {p}\n\nВаш 6-значный код подтверждения: <code>{c}</code>\nДействует 10 минут. Введите его в этот чат.".replace('{p}', masked).replace('{c}', code)
-    : "Phone confirmed: {p}\n\nYour 6-digit verification code: <code>{c}</code>\nValid for 10 minutes. Enter this code here in chat.".replace('{p}', masked).replace('{c}', code);
+    ? `Телефон подтверждён: ${masked}\n\nВаш 6-значный код подтверждения: <code>${code}</code>\nДействует 10 минут. Введите его в этот чат.`
+    : `Phone confirmed: ${masked}\n\nYour 6-digit verification code: <code>${code}</code>\nValid for 10 minutes. Enter this code here in chat.`;
   await sendMessage(env.BOT_TOKEN!, chatId, text, {
-    reply_markup: { inline_keyboard: [[{ text: lang === 'ru' ? "🔄 Получить новый код" : "🔄 Resend code", callback_data: 'resend_code' }]] }
+    reply_markup: { inline_keyboard: [[{ text: lang === 'ru' ? '🔄 Получить новый код' : '🔄 Resend code', callback_data: 'resend_code' }]] }
   });
 }
 async function resumeOnboarding(env: Env, chatId: number | string, user: any) {
@@ -1398,6 +1402,22 @@ app.post('/api/bot/webhook', async (c) => {
       await sendMessage(c.env.BOT_TOKEN!, chatId, `User ${fu.telegram_id} @${fu.username||''}\nBalance: ${fmtRub(fu.balance_kopecks)}\nRef bonus bal: ${fmtRub(fu.bonus_balance_kopecks)}\nVerified: ${fu.is_verified}\nBanned: ${fu.is_banned}`);
       return c.json({ ok:true });
     }
+    if (text.startsWith('/give')) {
+      if (!isAdmin(c.env, fromId)) { await sendMessage(c.env.BOT_TOKEN!, chatId, 'Not authorized.'); return c.json({ ok: true }); }
+      const parts = text.trim().split(/\s+/);
+      const targetTg = parts[1];
+      const amountRub = Number(parts[2] || 0);
+      if (!targetTg || !Number.isFinite(amountRub) || amountRub <= 0) { await sendMessage(c.env.BOT_TOKEN!, chatId, 'Usage: /give <telegram_id> <amount_rub>'); return c.json({ok:true}); }
+      const target = await getUserByTelegramId(c.env.DB, targetTg);
+      if (!target) { await sendMessage(c.env.BOT_TOKEN!, chatId, 'User not found.'); return c.json({ok:true}); }
+      const kopecks = Math.round(amountRub * 100);
+      await adjustBalance(c.env.DB, target.id, kopecks);
+      await recordTransaction(c.env.DB, { userId: target.id, type:'admin_credit', amountKopecks: kopecks, currency:'RUB', meta:{source:'admin_give', by: fromId} });
+      const newBal = await getBalance(c.env.DB, target.id);
+      await sendMessage(c.env.BOT_TOKEN!, chatId, tr(lang, `Credited ${amountRub} RUB to ${targetTg}. New balance: ${fmtRub(newBal)}`, `\u041d\u0430\u0447\u0438\u0441\u043b\u0435\u043d\u043e ${amountRub} ₽ \u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u0435\u043b\u044e ${targetTg}. \u041d\u043e\u0432\u044b\u0439 \u0431\u0430\u043b\u0430\u043d\u0441: ${fmtRub(newBal)}`));
+      try { if (String(targetTg) !== String(fromId)) await sendMessage(c.env.BOT_TOKEN!, targetTg, tr(target.language_code||'en', `Admin credited your balance: +${amountRub} RUB. New balance: ${fmtRub(newBal)}`, `\u0410\u0434\u043c\u0438\u043d\u0438\u0441\u0442\u0440\u0430\u0442\u043e\u0440 \u043f\u043e\u043f\u043e\u043b\u043d\u0438\u043b \u0432\u0430\u0448 \u0431\u0430\u043b\u0430\u043d\u0441: +${amountRub} ₽. \u041d\u043e\u0432\u044b\u0439 \u0431\u0430\u043b\u0430\u043d\u0441: ${fmtRub(newBal)}`)); } catch {}
+      return c.json({ ok:true });
+    }
     if (text.startsWith('/annulref')) {
       if (!isAdmin(c.env, fromId)) { await sendMessage(c.env.BOT_TOKEN!, chatId, 'Not authorized.'); return c.json({ ok: true }); }
       const q = text.split(/\s+/)[1] || '';
@@ -1425,15 +1445,39 @@ app.post('/api/bot/webhook', async (c) => {
       await sendMessage(c.env.BOT_TOKEN!, chatId, `Profile\nID: <code>${u.telegram_id}</code>\nBalance: <b>${fmtRub(u.balance_kopecks)}</b>\nRef. code: <code>${u.ref_code}</code>`, { reply_markup: { inline_keyboard: [[{text: tr(lang,'Wallet','Wallet','Billetera'), web_app:{url:webappUrl+'?tab=wallet'}},{text: tr(lang,'Play','Play','Jugar'), web_app:{url:webappUrl}}]] } });
       return c.json({ ok:true });
     }
+    if (text.startsWith('/bonus')) {
+      if (!u) { await sendMessage(c.env.BOT_TOKEN!, chatId, tr(lang,'Send /start first.','\u0421\u043d\u0430\u0447\u0430\u043b\u0430 \u043e\u0442\u043f\u0440\u0430\u0432\u044c\u0442\u0435 /start.')); return c.json({ok:true}); }
+      if (!u.is_verified) { await resumeOnboarding(c.env, chatId, u); return c.json({ok:true}); }
+      const last = await c.env.DB.prepare("SELECT claimed_at FROM daily_bonus_claims WHERE user_id=? ORDER BY id DESC LIMIT 1").bind(u.id).first<any>();
+      const now = Date.now();
+      if (last?.claimed_at) {
+        const lastMs = new Date(last.claimed_at + 'Z').getTime();
+        const nextMs = lastMs + 24*60*60*1000;
+        if (now < nextMs) {
+          const mins = Math.ceil((nextMs-now)/60000);
+          const hrs = Math.floor(mins/60); const mm = mins%60;
+          await sendMessage(c.env.BOT_TOKEN!, chatId, tr(lang, `Bonus already claimed. Next in ${hrs}h ${mm}m.`, `\u0411\u043e\u043d\u0443\u0441 \u0443\u0436\u0435 \u043f\u043e\u043b\u0443\u0447\u0435\u043d. \u0421\u043b\u0435\u0434\u0443\u044e\u0449\u0438\u0439 \u0447\u0435\u0440\u0435\u0437 ${hrs}\u0447 ${mm}\u043c.`));
+          return c.json({ok:true});
+        }
+      }
+      const amountRub = await getSettingInt(c.env.DB, 'daily_bonus_rub', 50);
+      const amountKopecks = amountRub * 100;
+      await c.env.DB.prepare("INSERT INTO daily_bonus_claims (user_id, amount_kopecks) VALUES (?,?)").bind(u.id, amountKopecks).run();
+      await adjustBalance(c.env.DB, u.id, amountKopecks);
+      await recordTransaction(c.env.DB, { userId: u.id, type:'bonus', amountKopecks, currency:'RUB', meta:{source:'daily_bonus_bot'} });
+      const newBal = await getBalance(c.env.DB, u.id);
+      await sendMessage(c.env.BOT_TOKEN!, chatId, tr(lang, `Daily bonus: +${amountRub} RUB. Balance: ${fmtRub(newBal)}`, `\u0415\u0436\u0435\u0434\u043d\u0435\u0432\u043d\u044b\u0439 \u0431\u043e\u043d\u0443\u0441: +${amountRub} ₽. \u0411\u0430\u043b\u0430\u043d\u0441: ${fmtRub(newBal)}`));
+      return c.json({ok:true});
+    }
     if (text.startsWith('/play')) {
       if (!u || !u.is_verified) { if (u) await resumeOnboarding(c.env, chatId, u); else await sendMessage(c.env.BOT_TOKEN!, chatId, 'Send /start first.'); return c.json({ok:true}); }
-      await sendMessage(c.env.BOT_TOKEN!, chatId, tr(lang,'Choose a quick game (demo bet 100 RUB):','Choose a quick game (demo bet 100 RUB):','Elige un juego rapido (apuesta demo 100 RUB):'), { reply_markup: { inline_keyboard: [
+      await sendMessage(c.env.BOT_TOKEN!, chatId, tr(lang,'Quick game (bet 100 ₽ from real balance):','Быстрая игра (ставка 100 ₽ с реального баланса):'), { reply_markup: { inline_keyboard: [
         [{text:'Heads', callback_data:'game:coinflip:heads'}, {text:'Tails', callback_data:'game:coinflip:tails'}],
         [{text:'Even (2-4-6)', callback_data:'game:dice:even'}, {text:'Odd (1-3-5)', callback_data:'game:dice:odd'}],
         [{text:'Dice', callback_data:'emoji:dice'}, {text:'Darts', callback_data:'emoji:dart'}],
         [{text:'Bowling', callback_data:'emoji:bowling'}, {text:'Football', callback_data:'emoji:football'}],
         [{text:'Basketball', callback_data:'emoji:basketball'}],
-        [{text: tr(lang,'Open Mini App (all games)','Open Mini App (all games)','Abrir Mini App (todos los juegos)'), web_app:{url:(c.env.WEBAPP_URL||'https://example.com')}}]
+        [{text: tr(lang,'Open Mini App (all games)','Открыть Mini App (все игры)'), web_app:{url:(c.env.WEBAPP_URL||'https://example.com')}}]
       ] } });
       return c.json({ ok:true });
     }

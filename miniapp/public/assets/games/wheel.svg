@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500">
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#100820"/><stop offset="100%" stop-color="#1f103a"/></linearGradient>
+  <filter id="glow"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <filter id="glow2"><feGaussianBlur stdDeviation="12" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="1"/></pattern>
+</defs>
+<rect width="800" height="500" rx="28" fill="url(#bg)"/>
+<rect width="800" height="500" rx="28" fill="url(#grid)"/>
+
+<circle cx="400" cy="275" r="185" fill="#111827" stroke="#a78bfa" stroke-width="8" filter="url(#glow)"/>
+<path d="M400 275 L400.0 100.0 A175 175 0 0 1 523.7 151.3 Z" fill="#7c3aed" opacity="0.85"/><path d="M400 275 L523.7 151.3 A175 175 0 0 1 575.0 275.0 Z" fill="#ef4444" opacity="0.85"/><path d="M400 275 L575.0 275.0 A175 175 0 0 1 523.7 398.7 Z" fill="#f59e0b" opacity="0.85"/><path d="M400 275 L523.7 398.7 A175 175 0 0 1 400.0 450.0 Z" fill="#22c55e" opacity="0.85"/><path d="M400 275 L400.0 450.0 A175 175 0 0 1 276.3 398.7 Z" fill="#3b82f6" opacity="0.85"/><path d="M400 275 L276.3 398.7 A175 175 0 0 1 225.0 275.0 Z" fill="#ec4899" opacity="0.85"/><path d="M400 275 L225.0 275.0 A175 175 0 0 1 276.3 151.3 Z" fill="#14b8a6" opacity="0.85"/><path d="M400 275 L276.3 151.3 A175 175 0 0 1 400.0 100.0 Z" fill="#f97316" opacity="0.85"/>
+<circle cx="400" cy="275" r="35" fill="#0f172a" stroke="#fff" stroke-width="4"/>
+<polygon points="400,70 385,110 415,110" fill="#fff" filter="url(#glow)"/>
+<text x="240" y="90" font-family="Arial Black,Arial" font-size="72" fill="#a78bfa" font-weight="900" filter="url(#glow)">WHEEL</text>
+
+</svg>
