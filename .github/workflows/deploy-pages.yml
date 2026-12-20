@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: unified-tg-casino/miniapp
+        working-directory: miniapp
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -29,7 +29,7 @@ jobs:
         with:
           node-version: 20
           cache: npm
-          cache-dependency-path: unified-tg-casino/miniapp/package-lock.json
+          cache-dependency-path: miniapp/package-lock.json
 
       - name: Install
         run: npm ci
@@ -43,7 +43,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: unified-tg-casino/miniapp/dist
+          path: miniapp/dist
 
   deploy:
     environment:
