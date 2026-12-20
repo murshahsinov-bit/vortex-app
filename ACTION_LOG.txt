@@ -1,0 +1,2 @@
+﻿[2026-12-20 11:38:49] Started: completing Vortex TG casino build+deploy (design refresh, build, GitHub/Pages/webhook).
+[2026-12-20 11:49:56] Updated miniapp design (dark luxury/cyber-neon, RU/EN locales, RUB format, haptics, Crash/Plinko canvas, Mines flip animation, safe-area). Built miniapp (npm run build) successfully.

@@ -1,0 +1,33 @@
+﻿name = "tg-casino-worker"
+account_id = "5f2a9031734de6208c22b1ba1b80fbcd"
+main = "src/index.ts"
+compatibility_date = "2025-03-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+# Non-secret defaults. Override in Cloudflare dashboard or wrangler.toml local env.
+APP_NAME = "TG Casino"
+CORS_ORIGIN = "*"
+MIN_BET_KOPECKS = "1000"
+MAX_BET_KOPECKS = "5000000"
+HOUSE_EDGE_BPS = "300" # 3% default house edge where applicable
+
+# Bind D1 database (replace database_id after `wrangler d1 create tg-casino-db`)
+[[d1_databases]]
+binding = "DB"
+database_name = "tg-casino-db"
+database_id = "01dfbfac-f428-4163-a1b1-d0a20edcce77"
+
+# Secrets (set via `wrangler secret put <NAME>`):
+# BOT_TOKEN
+# BOT_USERNAME
+# WEBAPP_URL
+# ADMIN_TELEGRAM_IDS          (comma-separated telegram ids)
+# CRYPTOBOT_API_TOKEN         (Crypto Pay API token from @CryptoBot)
+# CRYPTOBOT_WEBHOOK_SECRET    (optional secret for webhook validation)
+# TON_WALLET_ADDRESS          (optional static TON deposit address)
+# TON_API_KEY                 (optional tonapi key for tx verification)
+# XROCKET_API_TOKEN           (optional)
+# JWT_SECRET                  (random string for session signing, optional fallback)
+
+

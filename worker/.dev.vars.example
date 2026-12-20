@@ -1,0 +1,11 @@
+# Copy to .dev.vars for local wrangler dev (DO NOT COMMIT REAL VALUES)
+BOT_TOKEN=123456:REPLACE_ME
+BOT_USERNAME=your_bot_username
+WEBAPP_URL=https://<user>.github.io/<repo>/
+ADMIN_TELEGRAM_IDS=123456789
+CRYPTOBOT_API_TOKEN=
+CRYPTOBOT_WEBHOOK_SECRET=
+TON_WALLET_ADDRESS=
+TON_API_KEY=
+XROCKET_API_TOKEN=
+JWT_SECRET=replace_with_random_long_string

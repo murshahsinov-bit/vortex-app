@@ -1,0 +1,22 @@
+{
+  "name": "unified-tg-casino-worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:create": "wrangler d1 create tg-casino-db",
+    "db:apply": "wrangler d1 execute tg-casino-db --file=./schema.sql",
+    "db:apply:local": "wrangler d1 execute tg-casino-db --local --file=./schema.sql",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "hono": "^4.7.5"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250310.0",
+    "typescript": "^5.8.2",
+    "wrangler": "^4.7.0"
+  }
+}
