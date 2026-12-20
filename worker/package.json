@@ -4,8 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "check:encoding": "node ../scripts/check-encoding.mjs",
+    "pretypecheck": "npm run check:encoding",
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
+    "deploy": "npm run check:encoding && wrangler deploy",
     "db:create": "wrangler d1 create tg-casino-db",
     "db:apply": "wrangler d1 execute tg-casino-db --file=./schema.sql",
     "db:apply:local": "wrangler d1 execute tg-casino-db --local --file=./schema.sql",

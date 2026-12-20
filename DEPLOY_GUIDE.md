@@ -1,4 +1,4 @@
-# DEPLOY_GUIDE — Unified TG Casino (Cloudflare + GitHub Pages)
+# DEPLOY_GUIDE — Unified Vortex Casino (Cloudflare + GitHub Pages)
 
 This guide deploys the project with **no separate landing site**. Entry point is only:
 - Telegram Bot (`/start` opens Mini App)

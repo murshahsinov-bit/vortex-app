@@ -4,6 +4,8 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
+    "check:encoding": "node ../scripts/check-encoding.mjs",
+    "prebuild": "npm run check:encoding",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview"

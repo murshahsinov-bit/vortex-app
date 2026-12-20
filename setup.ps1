@@ -1,4 +1,4 @@
-# Unified TG Casino setup helper (Windows PowerShell)
+# Unified Vortex Casino setup helper (Windows PowerShell)
 # Run from repo root: .\setup.ps1
 
 $ErrorActionPreference = "Stop"

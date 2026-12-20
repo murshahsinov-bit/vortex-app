@@ -1,4 +1,4 @@
-﻿name = "tg-casino-worker"
+name = "tg-casino-worker"
 account_id = "5f2a9031734de6208c22b1ba1b80fbcd"
 main = "src/index.ts"
 compatibility_date = "2025-03-01"
@@ -6,7 +6,7 @@ compatibility_flags = ["nodejs_compat"]
 
 [vars]
 # Non-secret defaults. Override in Cloudflare dashboard or wrangler.toml local env.
-APP_NAME = "TG Casino"
+APP_NAME = "Vortex Casino"
 CORS_ORIGIN = "*"
 MIN_BET_KOPECKS = "1000"
 MAX_BET_KOPECKS = "5000000"

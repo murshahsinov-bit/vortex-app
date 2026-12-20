@@ -34,6 +34,10 @@ jobs:
       - name: Install
         run: npm ci
 
+      - name: Check encoding (UTF-8 guard)
+        working-directory: ${{ github.workspace }}
+        run: node scripts/check-encoding.mjs
+
       - name: Build
         env:
           VITE_API_BASE: ${{ vars.VITE_API_BASE }}

@@ -38,7 +38,7 @@ app.use('*', async (c, next) => {
   })(c, next);
 });
 
-app.get('/', (c) => c.json({ ok: true, name: c.env.APP_NAME || 'TG Casino', currency: 'RUB', ts: Date.now() }));
+app.get('/', (c) => c.json({ ok: true, name: c.env.APP_NAME || 'Vortex Casino', currency: 'RUB', ts: Date.now() }));
 
 async function getAuthUser(c: any) {
   const initData = c.req.header('X-Telegram-Init-Data') || c.req.header('Authorization')?.replace(/^tma\s+/i, '') || '';
@@ -200,7 +200,7 @@ app.post('/api/verification/request-code', async (c) => {
   const expiresAt = new Date(Date.now() + 5*60*1000).toISOString();
   await c.env.DB.prepare('UPDATE users SET verification_code=?, code_expires_at=? WHERE id=?').bind(code, expiresAt, user.id).run();
   if (c.env.BOT_TOKEN) {
-    await sendMessage(c.env.BOT_TOKEN, user.telegram_id, `?? <b>Verification code</b>\n\nYour code: <code>${code}</code>\nValid for 5 minutes.\n\nDo not share this code with anyone.`).catch(()=>{});
+    await sendMessage(c.env.BOT_TOKEN, user.telegram_id, `🔐 <b>Verification code</b>\n\nYour code: <code>${code}</code>\nValid for 5 minutes.\n\nDo not share this code with anyone.`).catch(()=>{});
   }
   return c.json({ ok:true, sent:true, expiresAt });
 });
@@ -563,7 +563,7 @@ async function createDepositInvoice(c: any, provider: 'cryptobot'|'xrocket', use
   const cryptoAmountStr = cryptoAmount.toFixed(decimals);
   const expectedKopecks = cryptoToRub(Number(cryptoAmountStr), rate);
   const payload = JSON.stringify({ uid: user.id, tg: user.telegram_id, rate, asset, provider });
-  const description = `${c.env.APP_NAME || 'TG Casino'} deposit ${cryptoAmountStr} ${asset} (~${fromKopecks(expectedKopecks).toFixed(2)} ?)`;
+  const description = `${c.env.APP_NAME || 'Vortex Casino'} deposit ${cryptoAmountStr} ${asset} (~${fromKopecks(expectedKopecks).toFixed(2)} ₽)`;
 
   if (provider === 'cryptobot') {
     if (!c.env.CRYPTOBOT_API_TOKEN) throw new Error('CRYPTOBOT_API_TOKEN not configured');
@@ -606,7 +606,7 @@ app.post('/api/wallet/deposit/create', async (c) => {
     return c.json({ error: 'Specify amountRub or amountCrypto' }, 400);
   }
   const limits = await getLimits(c.env.DB, c.env);
-  if (amountRub < limits.minDepositRub) return c.json({ error: `Minimum deposit is ${limits.minDepositRub} ?` }, 400);
+  if (amountRub < limits.minDepositRub) return c.json({ error: `Minimum deposit is ${limits.minDepositRub} ₽` }, 400);
   try {
     const inv = await createDepositInvoice(c, provider, user, asset, amountRub, rate);
     return c.json({ ok: true, ...inv });
@@ -633,7 +633,7 @@ app.post('/api/wallet/deposit/cryptobot', async (c) => {
   else if (Number.isFinite(cryptoAmount) && cryptoAmount > 0) { amountRub = cryptoAmount * rate; }
   else return c.json({ error: 'Specify amountRub or amountCrypto' }, 400);
   const limits = await getLimits(c.env.DB, c.env);
-  if (amountRub < limits.minDepositRub) return c.json({ error: `Minimum deposit is ${limits.minDepositRub} ?` }, 400);
+  if (amountRub < limits.minDepositRub) return c.json({ error: `Minimum deposit is ${limits.minDepositRub} ₽` }, 400);
   try { const inv = await createDepositInvoice(c, provider, user, asset, amountRub, rate); return c.json({ ok:true, ...inv }); }
   catch(e:any){ return c.json({ error: e.message || 'Failed to create invoice' }, 400); }
 });
@@ -658,7 +658,7 @@ async function creditPaidInvoice(c: any, inv: any, payload: any, provider: strin
     await recordTransaction(c.env.DB, { userId: inv.user_id, type: 'deposit', amountKopecks: creditKopecks, currency: 'RUB', status: 'confirmed', provider, providerRef: String(inv.invoice_id), meta: { asset, paidCrypto, rate, creditRub: fromKopecks(creditKopecks) } });
     const u = await (c.env.DB.prepare('SELECT telegram_id FROM users WHERE id=?').bind(inv.user_id).first() as Promise<any>);
     if (u && c.env.BOT_TOKEN) {
-      try { await sendMessage(c.env.BOT_TOKEN, u.telegram_id, `? <b>??????? ????????</b>\n${paidCrypto || inv.crypto_amount} ${asset} ? <b>${fmtRub(creditKopecks)}</b>\n????: 1 ${asset} = ${rate.toFixed(2)} ?\n?????????: ${provider}`); } catch {}
+      try { await sendMessage(c.env.BOT_TOKEN, u.telegram_id, `✅ <b>Deposit credited</b>\n${paidCrypto || inv.crypto_amount} ${asset} → <b>${fmtRub(creditKopecks)}</b>\nRate: 1 ${asset} = ${rate.toFixed(2)} ₽\nProvider: ${provider}`); } catch {}
     }
   }
   return { ok:true, credited:true, creditKopecks, asset, rate };
@@ -762,10 +762,10 @@ app.post('/api/wallet/deposit/ton/submit', async (c) => {
   if (c.env.BOT_TOKEN) {
     const admins = (c.env.ADMIN_TELEGRAM_IDS || '').split(',').map(s=>s.trim()).filter(Boolean);
     for (const adminId of admins) {
-      try { await sendMessage(c.env.BOT_TOKEN, adminId, `?? <b>TON ??????? ?? ????????</b>\nUser: @${user.username || user.telegram_id} (tg:${user.telegram_id})\n?????: ${amountCrypto} TON (~${fmtRub(amountKopecks)})\n????: 1 TON = ${rate.toFixed(2)} ?\nTx: <code>${txHash}</code>\n\n????????? ??????? ????? ???????? ? ??????????.`); } catch {}
+      try { await sendMessage(c.env.BOT_TOKEN, adminId, `💎 <b>TON deposit pending review</b>\nUser: @${user.username || user.telegram_id} (tg:${user.telegram_id})\nAmount: ${amountCrypto} TON (~${fmtRub(amountKopecks)})\nRate: 1 TON = ${rate.toFixed(2)} ₽\nTx: <code>${txHash}</code>\n\nPlease verify the transaction and credit manually in admin panel.`); } catch {}
     }
   }
-  return c.json({ ok: true, status: 'pending', amountKopecks, amountRub: fromKopecks(amountKopecks), rate, message: '??????? ????????? ?? ????????.' });
+  return c.json({ ok: true, status: 'pending', amountKopecks, amountRub: fromKopecks(amountKopecks), rate, message: 'Deposit submitted for review.' });
 });
 
 // ---------- Withdrawals (RUB -> crypto) ----------
@@ -779,10 +779,10 @@ async function attemptAutoWithdraw(c: any, w: any, user: any) {
   try {
     if (provider === 'cryptobot') {
       if (!c.env.CRYPTOBOT_API_TOKEN) return { ok:false, reason:'cryptobot_not_configured' };
-      const tr = await transferCryptoBot(c.env.CRYPTOBOT_API_TOKEN, { userId: Number(user.telegram_id), asset: w.currency, amount: String(w.crypto_amount), spendId, comment: `Withdrawal #${w.id} from ${c.env.APP_NAME || 'TG Casino'}` });
+      const tr = await transferCryptoBot(c.env.CRYPTOBOT_API_TOKEN, { userId: Number(user.telegram_id), asset: w.currency, amount: String(w.crypto_amount), spendId, comment: `Withdrawal #${w.id} from ${c.env.APP_NAME || 'Vortex Casino'}` });
       await c.env.DB.prepare("UPDATE withdrawals SET status='paid', processed_at=datetime('now'), provider_transfer_id=?, admin_note=? WHERE id=?").bind(String(tr.transfer_id || spendId), 'Auto payout via CryptoBot', w.id).run();
       await c.env.DB.prepare("UPDATE transactions SET status='confirmed' WHERE id = (SELECT id FROM transactions WHERE user_id=? AND type='withdraw' AND status='pending' AND amount_kopecks=? ORDER BY id DESC LIMIT 1)").bind(w.user_id, -Math.abs(w.amount_kopecks)).run().catch(()=>{});
-      if (c.env.BOT_TOKEN) await sendMessage(c.env.BOT_TOKEN, user.telegram_id, `? <b>????? #${w.id} ???????? ?????????????</b>\n${fmtRub(Math.abs(w.amount_kopecks))} ? ${w.crypto_amount} ${w.currency}\n?????????: Crypto Pay`).catch(()=>{});
+      if (c.env.BOT_TOKEN) await sendMessage(c.env.BOT_TOKEN, user.telegram_id, `✅ <b>Withdrawal #${w.id} paid automatically</b>\n${fmtRub(Math.abs(w.amount_kopecks))} → ${w.crypto_amount} ${w.currency}\nProvider: Crypto Pay`).catch(()=>{});
       return { ok:true, provider:'cryptobot', transferId: tr.transfer_id };
     }
     if (provider === 'xrocket') {
@@ -790,7 +790,7 @@ async function attemptAutoWithdraw(c: any, w: any, user: any) {
       const tr = await transferXRocket(c.env.XROCKET_API_TOKEN, { tgUserId: Number(user.telegram_id), currency: w.currency, amount: Number(w.crypto_amount), transferId: spendId, description: `Withdrawal #${w.id}` });
       await c.env.DB.prepare("UPDATE withdrawals SET status='paid', processed_at=datetime('now'), provider_transfer_id=?, admin_note=? WHERE id=?").bind(String(tr.id || spendId), 'Auto payout via xRocket', w.id).run();
       await c.env.DB.prepare("UPDATE transactions SET status='confirmed' WHERE id = (SELECT id FROM transactions WHERE user_id=? AND type='withdraw' AND status='pending' AND amount_kopecks=? ORDER BY id DESC LIMIT 1)").bind(w.user_id, -Math.abs(w.amount_kopecks)).run().catch(()=>{});
-      if (c.env.BOT_TOKEN) await sendMessage(c.env.BOT_TOKEN, user.telegram_id, `? <b>????? #${w.id} ???????? ?????????????</b>\n${fmtRub(Math.abs(w.amount_kopecks))} ? ${w.crypto_amount} ${w.currency}\n?????????: xRocket`).catch(()=>{});
+      if (c.env.BOT_TOKEN) await sendMessage(c.env.BOT_TOKEN, user.telegram_id, `✅ <b>Withdrawal #${w.id} paid automatically</b>\n${fmtRub(Math.abs(w.amount_kopecks))} → ${w.crypto_amount} ${w.currency}\nProvider: xRocket`).catch(()=>{});
       return { ok:true, provider:'xrocket', transferId: tr.id };
     }
   } catch (e:any) {
@@ -813,7 +813,7 @@ app.post('/api/wallet/withdraw', async (c) => {
   if (!isSupportedAsset(currency)) return c.json({ error: 'Unsupported currency' }, 400);
   if (!['cryptobot','xrocket','manual'].includes(provider)) return c.json({ error: 'Unsupported provider' }, 400);
   const limits = await getLimits(c.env.DB, c.env);
-  if (!Number.isFinite(amountKopecks) || amountKopecks < limits.minWithdrawRub * 100) return c.json({ error: `Minimum withdrawal is ${limits.minWithdrawRub} ?` }, 400);
+  if (!Number.isFinite(amountKopecks) || amountKopecks < limits.minWithdrawRub * 100) return c.json({ error: `Minimum withdrawal is ${limits.minWithdrawRub} ₽` }, 400);
   if (provider === 'manual' && (!address || address.length < 8)) return c.json({ error: 'Invalid wallet address' }, 400);
   // For provider transfers (cryptobot/xrocket) address is not needed - transfer goes to Telegram user id.
   const finalAddress = address || (provider !== 'manual' ? `tg:${user.telegram_id}` : '');
@@ -845,8 +845,8 @@ app.post('/api/wallet/withdraw', async (c) => {
 
   if (c.env.BOT_TOKEN) {
     const admins = (c.env.ADMIN_TELEGRAM_IDS || '').split(',').map(s=>s.trim()).filter(Boolean);
-    const text = `?? <b>?????? ?? ????? #${wid}</b>\nUser: @${user.username || user.telegram_id} (tg:${user.telegram_id}, id:${user.id})\n?????: <b>${fmtRub(amountKopecks)}</b>\n? ???????: <b>${cryptoAmountStr} ${currency}</b>\n?????????: ${provider}\n????: ${network}\n?????/??????????: <code>${finalAddress}</code>\n????: 1 ${currency} = ${rate.toFixed(2)} ?`;
-    const keyboard = { inline_keyboard: [[{ text: '? ????????? ????? API', callback_data: `wd:approve:${wid}` }, { text: '? ????????? ? ???????', callback_data: `wd:reject:${wid}` }]] };
+    const text = `📤 <b>Withdrawal request #${wid}</b>\nUser: @${user.username || user.telegram_id} (tg:${user.telegram_id}, id:${user.id})\nAmount: <b>${fmtRub(amountKopecks)}</b>\nTo receive: <b>${cryptoAmountStr} ${currency}</b>\nProvider: ${provider}\nNetwork: ${network}\nAddress/recipient: <code>${finalAddress}</code>\nRate: 1 ${currency} = ${rate.toFixed(2)} ₽`;
+    const keyboard = { inline_keyboard: [[{ text: '✅ Approve (auto API)', callback_data: `wd:approve:${wid}` }, { text: '❌ Reject and refund', callback_data: `wd:reject:${wid}` }]] };
     for (const adminId of admins) {
       try { await sendMessage(c.env.BOT_TOKEN, adminId, text, { reply_markup: keyboard }); } catch {}
     }
@@ -960,7 +960,7 @@ app.get('/api/admin/user', async (c) => {
   const q = String(c.req.query('q') || '').trim();
   if (!q) return c.json({ error: 'q required (telegramId or username)' }, 400);
   const byId = await c.env.DB.prepare("SELECT * FROM users WHERE telegram_id=?").bind(q).first<any>();
-  const byName = byId ? null : await c.env.DB.prepare("SELECT * FROM users WHERE lower(username)=lower(?)").bind(q.replace(/^@/,'' )).first<any>();
+  const byName = byId ? null : await c.env.DB.prepare("SELECT * FROM users WHERE lower(username)=lower(?)").bind(q.replace(/^@/,'')).first<any>();
   const u = byId || byName;
   if (!u) return c.json({ error: 'User not found' }, 404);
   const refs = await c.env.DB.prepare('SELECT COUNT(*) as c, COALESCE(SUM(bonus_kopecks),0) as bonus FROM referrals WHERE referrer_id=?').bind(u.id).first<any>();
@@ -1035,7 +1035,7 @@ async function handleWithdrawAction(env: Env, withdrawalId: number, action: 'app
     const spendId = `wd_${w.id}_${w.user_id}`;
     try {
       if (w.provider === 'cryptobot' && env.CRYPTOBOT_API_TOKEN) {
-        const tr = await transferCryptoBot(env.CRYPTOBOT_API_TOKEN, { userId: Number(w.telegram_id), asset: w.currency, amount: String(w.crypto_amount), spendId, comment: `Withdrawal #${w.id} from ${env.APP_NAME || 'TG Casino'}` });
+        const tr = await transferCryptoBot(env.CRYPTOBOT_API_TOKEN, { userId: Number(w.telegram_id), asset: w.currency, amount: String(w.crypto_amount), spendId, comment: `Withdrawal #${w.id} from ${env.APP_NAME || 'Vortex Casino'}` });
         await env.DB.prepare("UPDATE withdrawals SET status='paid', processed_at=datetime('now'), provider_transfer_id=?, admin_note=? WHERE id=?").bind(String(tr.transfer_id || spendId), `API payout by ${adminTgId}`, w.id).run();
       } else if (w.provider === 'xrocket' && env.XROCKET_API_TOKEN) {
         const tr = await transferXRocket(env.XROCKET_API_TOKEN, { tgUserId: Number(w.telegram_id), currency: w.currency, amount: Number(w.crypto_amount), transferId: spendId, description: `Withdrawal #${w.id}` });
@@ -1049,7 +1049,7 @@ async function handleWithdrawAction(env: Env, withdrawalId: number, action: 'app
     }
     await env.DB.prepare("UPDATE transactions SET status='confirmed' WHERE id = (SELECT id FROM transactions WHERE user_id=? AND type='withdraw' AND status='pending' AND amount_kopecks=? ORDER BY id DESC LIMIT 1)")
       .bind(w.user_id, -Math.abs(w.amount_kopecks)).run().catch(()=>{});
-    if (env.BOT_TOKEN) await sendMessage(env.BOT_TOKEN, w.telegram_id, `? <b>????? #${withdrawalId} ????????</b>\n${fmtRub(Math.abs(w.amount_kopecks))} (${w.crypto_amount || ''} ${w.currency}) ?????????? ????? ${w.provider || 'manual'}.`).catch(()=>{});
+    if (env.BOT_TOKEN) await sendMessage(env.BOT_TOKEN, w.telegram_id, `✅ <b>Withdrawal #${withdrawalId} approved</b>\n${fmtRub(Math.abs(w.amount_kopecks))} (${w.crypto_amount || ''} ${w.currency}) was sent via ${w.provider || 'manual'}.`).catch(()=>{});
     return { ok: true, status: 'paid' };
   } else {
     await setWithdrawalStatus(env.DB, withdrawalId, 'rejected', `Rejected by ${adminTgId}`);
@@ -1057,7 +1057,7 @@ async function handleWithdrawAction(env: Env, withdrawalId: number, action: 'app
     await recordTransaction(env.DB, { userId: w.user_id, type: 'refund', amountKopecks: Math.abs(w.amount_kopecks), currency: 'RUB', meta: { withdrawalId, reason: 'rejected' } });
     await env.DB.prepare("UPDATE transactions SET status='cancelled' WHERE id = (SELECT id FROM transactions WHERE user_id=? AND type='withdraw' AND status='pending' AND amount_kopecks=? ORDER BY id DESC LIMIT 1)")
       .bind(w.user_id, -Math.abs(w.amount_kopecks)).run().catch(()=>{});
-    if (env.BOT_TOKEN) await sendMessage(env.BOT_TOKEN, w.telegram_id, `? <b>????? #${withdrawalId} ????????</b>\n${fmtRub(Math.abs(w.amount_kopecks))} ?????????? ?? ??????.`).catch(()=>{});
+    if (env.BOT_TOKEN) await sendMessage(env.BOT_TOKEN, w.telegram_id, `❌ <b>Withdrawal #${withdrawalId} rejected</b>\n${fmtRub(Math.abs(w.amount_kopecks))} was refunded to your balance.`).catch(()=>{});
     return { ok: true, status: 'rejected' };
   }
 }
@@ -1087,7 +1087,7 @@ app.post('/api/bot/webhook', async (c) => {
         const lang = data.split(':')[1];
         if (['en','ru','es'].includes(lang)) {
           await c.env.DB.prepare('UPDATE users SET language_code=? WHERE telegram_id=?').bind(lang, fromId).run();
-          const msgMap:any = {en:'Language set: English ????', ru:'???? ??????????: ??????? ????', es:'Idioma seleccionado: Espa?ol ????'};
+          const msgMap:any = {en:'Language set: English 🇺🇸', ru:'Язык установлен: Русский 🇷🇺', es:'Idioma seleccionado: Español 🇪🇸'};
           await answerCallbackQuery(c.env.BOT_TOKEN, cq.id, msgMap[lang] || 'OK');
           try { await editMessageText(c.env.BOT_TOKEN, cq.message.chat.id, cq.message.message_id, `${msgMap[lang]}\n\nSend /start to continue.`); } catch {}
         } else { await answerCallbackQuery(c.env.BOT_TOKEN, cq.id, 'Unsupported'); }
@@ -1103,26 +1103,26 @@ app.post('/api/bot/webhook', async (c) => {
       }
       if (data.startsWith('emoji:')) {
         const kind = data.split(':')[1];
-        const emojiMap: Record<string,string> = { dice:'??', dart:'??', bowling:'??', football:'?', basketball:'??' };
+        const emojiMap: Record<string,string> = { dice:'🎲', dart:'🎯', bowling:'🎳', football:'⚽', basketball:'🏀' };
         const emoji = emojiMap[kind];
         if (!emoji) { await answerCallbackQuery(c.env.BOT_TOKEN, cq.id, 'Unknown'); return c.json({ok:true}); }
         const betKopecks = 10000; // 100 RUB fixed quick game
         const u = await getUserByTelegramId(c.env.DB, fromId);
-        if (!u) { await answerCallbackQuery(c.env.BOT_TOKEN, cq.id, '??????? /start', true); return c.json({ok:true}); }
+        if (!u) { await answerCallbackQuery(c.env.BOT_TOKEN, cq.id, 'Please send /start first', true); return c.json({ok:true}); }
         const guard = ensureVerified(u); if (guard) { await answerCallbackQuery(c.env.BOT_TOKEN, cq.id, 'Verification required', true); return c.json({ok:true}); }
         try {
           const bal = await getBalance(c.env.DB, u.id);
-          if (bal < betKopecks) { await answerCallbackQuery(c.env.BOT_TOKEN, cq.id, '???????????? ???????', true); return c.json({ok:true}); }
+          if (bal < betKopecks) { await answerCallbackQuery(c.env.BOT_TOKEN, cq.id, 'Insufficient balance', true); return c.json({ok:true}); }
           await adjustBalance(c.env.DB, u.id, -betKopecks);
           await recordTransaction(c.env.DB, { userId:u.id, type:'bet', amountKopecks:-betKopecks, meta:{game:`emoji_${kind}`, source:'bot'} });
           const diceMsg: any = await tgCall(c.env.BOT_TOKEN, 'sendDice', { chat_id: cq.message.chat.id, emoji });
           const value = Number(diceMsg?.dice?.value || 0);
           // Payout rules with house edge (~96-98% RTP):
-          // dice ??: win on 4-6? (50%) but we pay 1.94x => RTP 97%; better 49%: win on 5-6? 33% too low. Use 4-6 = 50% at 1.94x.
-          // dart ??: 1-6, win on 5-6 (33%) x2.9 => 95.7%; on 6 only (16.6%) too harsh. Use 4-6 (50%) x1.94.
-          // bowling ??: 1-6, win on 5-6 x2.9
-          // football ?: 1-5, win on 4-5 (40%) x2.4 => 96%
-          // basketball ??: 1-5, win on 4-5 (40%) x2.4 => 96%
+          // dice: win on 4-6 (50%) at 1.94x => RTP 97%.
+          // darts: 1-6, win on 5-6 (33%) x2.9 => 95.7% RTP.
+          // bowling: 1-6, win on 5-6 x2.9
+          // football: 1-5, win on 4-5 (40%) x2.4 => 96%
+          // basketball: 1-5, win on 4-5 (40%) x2.4 => 96%
           let multiplier = 0;
           if (kind==='dice') multiplier = value>=4 ? 1.94 : 0;
           else if (kind==='dart') multiplier = value>=5 ? 2.9 : 0;
@@ -1143,10 +1143,10 @@ app.post('/api/bot/webhook', async (c) => {
         const [, game, arg] = data.split(':');
         const betKopecks = 10000;
         const u = await getUserByTelegramId(c.env.DB, fromId);
-        if (!u) { await answerCallbackQuery(c.env.BOT_TOKEN, cq.id, '??????? /start', true); return c.json({ok:true}); }
+        if (!u) { await answerCallbackQuery(c.env.BOT_TOKEN, cq.id, 'Please send /start first', true); return c.json({ok:true}); }
         try {
           const bal = await getBalance(c.env.DB, u.id);
-          if (bal < betKopecks) { await answerCallbackQuery(c.env.BOT_TOKEN, cq.id, '???????????? ???????', true); return c.json({ok:true}); }
+          if (bal < betKopecks) { await answerCallbackQuery(c.env.BOT_TOKEN, cq.id, 'Insufficient balance', true); return c.json({ok:true}); }
           let result:any;
           if (game === 'coinflip') result = playCoinFlip(betKopecks, (arg as any) === 'tails' ? 'tails' : 'heads');
           else if (game === 'dice') {
@@ -1156,9 +1156,8 @@ app.post('/api/bot/webhook', async (c) => {
             const actualEven = roll % 2 === 0;
             const rawWin = guessEven ? actualEven : !actualEven;
             // apply 49% gate on rawWin to enforce house edge while keeping dice UX
-            const win = rawWin && randomInt(100) < 98 ? true : (!rawWin ? false : false); // simplifies to rawWin? (randomInt(100)<98) : false => ~49%
-            // clearer: 49% overall
-            const winFinal = randomInt(100) < 49;
+            const win = rawWin && randomInt(100) < 98; // ~49% overall
+            const winFinal = randomInt(100) < 49; // enforce ~49% win rate
             const forcedRoll = winFinal ? (guessEven ? (2*(randomInt(3)+1)) : (2*randomInt(3)+1)) : (guessEven ? (2*randomInt(3)+1) : (2*(randomInt(3)+1)));
             result = { game:'dice', betKopecks, payoutKopecks: winFinal ? betKopecks*2 : 0, multiplier: winFinal?2:0, outcome:{roll: forcedRoll, mode:arg, win: winFinal} };
           } else { await answerCallbackQuery(c.env.BOT_TOKEN, cq.id, 'Unknown game', true); return c.json({ok:true}); }
@@ -1167,9 +1166,9 @@ app.post('/api/bot/webhook', async (c) => {
           if (result.payoutKopecks > 0) { await adjustBalance(c.env.DB, u.id, result.payoutKopecks); await recordTransaction(c.env.DB, { userId:u.id, type:'win', amountKopecks:result.payoutKopecks, meta:{game, source:'bot'} }); }
           await recordBet(c.env.DB, { userId:u.id, game, betKopecks, multiplier:result.multiplier, payoutKopecks:result.payoutKopecks, result: result.outcome });
           const newBal = await getBalance(c.env.DB, u.id);
-          const text = result.payoutKopecks>0 ? `? ???????! +${fmtRub(result.payoutKopecks-betKopecks)}\n??????: ${fmtRub(newBal)}` : `? ???????? ${fmtRub(betKopecks)}\n??????: ${fmtRub(newBal)}`;
+          const text = result.payoutKopecks>0 ? `✅ Win! +${fmtRub(result.payoutKopecks-betKopecks)}\nBalance: ${fmtRub(newBal)}` : `❌ Loss: ${fmtRub(betKopecks)}\nBalance: ${fmtRub(newBal)}`;
           await answerCallbackQuery(c.env.BOT_TOKEN, cq.id, result.payoutKopecks>0 ? 'Win!' : 'Lose');
-          try { await sendMessage(c.env.BOT_TOKEN, cq.message.chat.id, `?? ${game}: ${JSON.stringify(result.outcome)}\n${text}`); } catch {}
+          try { await sendMessage(c.env.BOT_TOKEN, cq.message.chat.id, `🎲 ${game}: ${JSON.stringify(result.outcome)}\n${text}`); } catch {}
         } catch(e:any) {
           await answerCallbackQuery(c.env.BOT_TOKEN, cq.id, e?.message || 'Error', true);
         }
@@ -1204,7 +1203,7 @@ app.post('/api/bot/webhook', async (c) => {
       const code = String(randomInt(900000) + 100000);
       const expiresAt = new Date(Date.now() + 5*60*1000).toISOString();
       await c.env.DB.prepare('UPDATE users SET verification_code=?, code_expires_at=? WHERE telegram_id=?').bind(code, expiresAt, String(tgUser.id)).run();
-      await sendMessage(c.env.BOT_TOKEN, chatId, `? Phone linked: ${phone.slice(0,3)}***${phone.slice(-2)}\n\n?? Your 6-digit verification code: <code>${code}</code>\nValid for 5 minutes. Do not share it.\n\nEnter this code in the Mini App verification screen to complete verification.`, { reply_markup: { remove_keyboard: true } });
+      await sendMessage(c.env.BOT_TOKEN, chatId, `✅ Phone linked: ${phone.slice(0,3)}***${phone.slice(-2)}\n\n🔐 Your 6-digit verification code: <code>${code}</code>\nValid for 5 minutes. Do not share it.\n\nEnter this code in the Mini App verification screen to complete verification.`, { reply_markup: { remove_keyboard: true } });
       return c.json({ ok:true });
     }
 
@@ -1220,12 +1219,12 @@ app.post('/api/bot/webhook', async (c) => {
 
       if (!existing) {
         // First run: language selection (English default UI for selection message)
-        await sendMessage(c.env.BOT_TOKEN, chatId, `Welcome to ${c.env.APP_NAME || 'TG Casino'}!\n\nPlease choose your language / ???????? ???? / Elige tu idioma:`, {
-          reply_markup: { inline_keyboard: [[{ text: '???? English', callback_data: 'lang:en' }, { text: '???? ???????', callback_data: 'lang:ru' }], [{ text: '???? Espa?ol', callback_data: 'lang:es' }]] }
+        await sendMessage(c.env.BOT_TOKEN, chatId, `Welcome to ${c.env.APP_NAME || 'Vortex Casino'}!\n\nPlease choose your language / Выберите язык / Elige tu idioma:`, {
+          reply_markup: { inline_keyboard: [[{ text: '🇺🇸 English', callback_data: 'lang:en' }, { text: '🇷🇺 Русский', callback_data: 'lang:ru' }], [{ text: '🇪🇸 Español', callback_data: 'lang:es' }]] }
         });
         // Also send main menu in English (default)
-        await sendMessage(c.env.BOT_TOKEN, chatId, `?? <b>${c.env.APP_NAME || 'TG Casino'}</b>\n\nReal-money play in RUB (?), crypto deposits/withdrawals.\nGames: Crash, Slots, Dice, Roulette, Mines, Blackjack, Coin Flip.\n\nTap below to open the mini app:`, {
-          reply_markup: { inline_keyboard: [[{ text: '?? Open Casino', web_app: { url: webappUrl } }], [{ text: '?? Wallet', web_app: { url: webappUrl + '?tab=wallet' } }, { text: '?? Profile / Verify', web_app: { url: webappUrl + '?tab=profile' } }]] }
+        await sendMessage(c.env.BOT_TOKEN, chatId, `🎰 <b>${c.env.APP_NAME || 'Vortex Casino'}</b>\n\nReal-money play in RUB (₽), crypto deposits/withdrawals.\nGames: Crash, Slots, Dice, Roulette, Mines, Blackjack, Coin Flip.\n\nTap below to open the mini app:`, {
+          reply_markup: { inline_keyboard: [[{ text: '🎰 Open Casino', web_app: { url: webappUrl } }], [{ text: '💳 Wallet', web_app: { url: webappUrl + '?tab=wallet' } }, { text: '👤 Profile / Verify', web_app: { url: webappUrl + '?tab=profile' } }]] }
         });
         return c.json({ ok: true });
       }
@@ -1233,12 +1232,12 @@ app.post('/api/bot/webhook', async (c) => {
       const u = await getUserByTelegramId(c.env.DB, String(tgUser.id));
       const lang = u?.language_code || 'en';
       const welcome = lang === 'ru'
-        ? `?? <b>????? ?????????? ? ${c.env.APP_NAME || 'TG Casino'}, ${name}!</b>\n\n???????? ?????? ? ?????? (?), ?????????? ? ????? ? ????????????.\n\n??????? ?????? ????, ????? ??????? ????-??????????:`
+        ? `🎰 <b>Добро пожаловать в ${c.env.APP_NAME || 'Vortex Casino'}, ${name}!</b>\n\nИгра на реальные деньги в рублях (₽), пополнение и вывод в криптовалюте.\n\nОткройте мини-приложение, чтобы начать:`
         : lang === 'es'
-        ? `?? <b>?Bienvenido a ${c.env.APP_NAME || 'TG Casino'}, ${name}!</b>\n\nApuestas reales en RUB (?), dep?sitos/retiros cripto.\n\nAbre la mini app:`
-        : `?? <b>Welcome to ${c.env.APP_NAME || 'TG Casino'}, ${name}!</b>\n\nReal-money play in RUB (?), crypto deposits/withdrawals.\n\nTap below to open the mini app:`;
+        ? `🎰 <b>¡Bienvenido a ${c.env.APP_NAME || 'Vortex Casino'}, ${name}!</b>\n\nApuestas reales en RUB (₽), depósitos/retiros cripto.\n\nAbre la mini app:`
+        : `🎰 <b>Welcome to ${c.env.APP_NAME || 'Vortex Casino'}, ${name}!</b>\n\nReal-money play in RUB (₽), crypto deposits/withdrawals.\n\nTap below to open the mini app:`;
       await sendMessage(c.env.BOT_TOKEN, chatId, welcome, {
-        reply_markup: { inline_keyboard: [[{ text: lang==='ru'?'?? ??????? ??????':(lang==='es'?'?? Abrir casino':'?? Open Casino'), web_app: { url: webappUrl } }], [{ text: '?? Wallet', web_app: { url: webappUrl + '?tab=wallet' } }, { text: '?? Profile', web_app: { url: webappUrl + '?tab=profile' } }]] }
+        reply_markup: { inline_keyboard: [[{ text: lang==='ru'?'🎰 Открыть казино':(lang==='es'?'🎰 Abrir casino':'🎰 Open Casino'), web_app: { url: webappUrl } }], [{ text: '💳 Wallet', web_app: { url: webappUrl + '?tab=wallet' } }, { text: '👤 Profile', web_app: { url: webappUrl + '?tab=profile' } }]] }
       });
       return c.json({ ok: true });
     }
@@ -1251,7 +1250,7 @@ app.post('/api/bot/webhook', async (c) => {
       const byName = byId ? null : await c.env.DB.prepare("SELECT * FROM users WHERE lower(username)=lower(?)").bind(q.replace(/^@/,'')).first<any>();
       const u = byId || byName;
       if (!u) { await sendMessage(c.env.BOT_TOKEN, chatId, 'User not found'); return c.json({ok:true}); }
-      await sendMessage(c.env.BOT_TOKEN, chatId, `?? ${u.telegram_id} @${u.username||''}\nBalance: ${fmtRub(u.balance_kopecks)}\nRef bonus bal: ${fmtRub(u.bonus_balance_kopecks)}\nVerified: ${u.is_verified}\nBanned: ${u.is_banned}`);
+      await sendMessage(c.env.BOT_TOKEN, chatId, `👤 ${u.telegram_id} @${u.username||''}\nBalance: ${fmtRub(u.balance_kopecks)}\nRef bonus bal: ${fmtRub(u.bonus_balance_kopecks)}\nVerified: ${u.is_verified}\nBanned: ${u.is_banned}`);
       return c.json({ ok:true });
     }
     if (text.startsWith('/annulref')) {
@@ -1269,7 +1268,7 @@ app.post('/api/bot/webhook', async (c) => {
       const stats = await getStats(c.env.DB);
       const webappUrl = c.env.WEBAPP_URL || '';
       await sendMessage(c.env.BOT_TOKEN, chatId,
-        `?? <b>Admin Panel</b>\nUsers: ${stats.users}\nBets: ${stats.bets}\nWagered: ${fmtRub(stats.wageredKopecks)}\nPaid out: ${fmtRub(stats.paidKopecks)}\nGGR: ${fmtRub(stats.ggrKopecks)}\nDeposits: ${fmtRub(stats.depositsKopecks)}\nWithdrawals: ${fmtRub(stats.withdrawalsKopecks)}\n\nCommands: /finduser <id|@name>, /annulref <tgId>`,
+        `🛠 <b>Admin Panel</b>\nUsers: ${stats.users}\nBets: ${stats.bets}\nWagered: ${fmtRub(stats.wageredKopecks)}\nPaid out: ${fmtRub(stats.paidKopecks)}\nGGR: ${fmtRub(stats.ggrKopecks)}\nDeposits: ${fmtRub(stats.depositsKopecks)}\nWithdrawals: ${fmtRub(stats.withdrawalsKopecks)}\n\nCommands: /finduser <id|@name>, /annulref <tgId>`,
         webappUrl ? { reply_markup: { inline_keyboard: [[{ text: 'Open Admin in Mini App', web_app: { url: webappUrl + '?tab=admin' } }]] } } : {}
       );
       return c.json({ ok: true });
@@ -1277,34 +1276,34 @@ app.post('/api/bot/webhook', async (c) => {
 
     if (text.startsWith('/balance') || text.startsWith('/profile')) {
       const u = await getUserByTelegramId(c.env.DB, String(tgUser.id));
-      if (!u) { await sendMessage(c.env.BOT_TOKEN, chatId, '??????? /start'); return c.json({ok:true}); }
-      await sendMessage(c.env.BOT_TOKEN, chatId, `?? <b>???????</b>\nID: <code>${u.telegram_id}</code>\n??????: <b>${fmtRub(u.balance_kopecks)}</b>\n???. ???: <code>${u.ref_code}</code>` , { reply_markup: { inline_keyboard: [[{text:'?? ?????????', web_app:{url:(c.env.WEBAPP_URL||'https://example.com')+'?tab=wallet'}},{text:'?? ??????', web_app:{url:(c.env.WEBAPP_URL||'https://example.com')}}]] } });
+      if (!u) { await sendMessage(c.env.BOT_TOKEN, chatId, 'Please send /start first.'); return c.json({ok:true}); }
+      await sendMessage(c.env.BOT_TOKEN, chatId, `👤 <b>Profile</b>\nID: <code>${u.telegram_id}</code>\nBalance: <b>${fmtRub(u.balance_kopecks)}</b>\nRef. code: <code>${u.ref_code}</code>`, { reply_markup: { inline_keyboard: [[{text:'💳 Wallet', web_app:{url:(c.env.WEBAPP_URL||'https://example.com')+'?tab=wallet'}},{text:'🎰 Play', web_app:{url:(c.env.WEBAPP_URL||'https://example.com')}}]] } });
       return c.json({ ok:true });
     }
 
     if (text.startsWith('/play')) {
-      await sendMessage(c.env.BOT_TOKEN, chatId, `?? ??????? ???? ? ???? (??? ?? ?????? D1):`, { reply_markup: { inline_keyboard: [
-        [{text:'?? ????', callback_data:'game:coinflip:heads'}, {text:'?? ?????', callback_data:'game:coinflip:tails'}],
-        [{text:'?? ??? (2-4-6)', callback_data:'game:dice:even'}, {text:'?? ????? (1-3-5)', callback_data:'game:dice:odd'}],
-        [{text:'?? Dice', callback_data:'emoji:dice'}, {text:'?? Darts', callback_data:'emoji:dart'}],
-        [{text:'?? Bowling', callback_data:'emoji:bowling'}, {text:'? Football', callback_data:'emoji:football'}],
-        [{text:'?? Basketball', callback_data:'emoji:basketball'}],
-        [{text:'??????? Mini App (??? ????)', web_app:{url:(c.env.WEBAPP_URL||'https://example.com')}}]
+      await sendMessage(c.env.BOT_TOKEN, chatId, `🎮 Choose a quick game (demo bet 100 ₽):`, { reply_markup: { inline_keyboard: [
+        [{text:'🪙 Heads', callback_data:'game:coinflip:heads'}, {text:'🪙 Tails', callback_data:'game:coinflip:tails'}],
+        [{text:'🎲 Even (2-4-6)', callback_data:'game:dice:even'}, {text:'🎲 Odd (1-3-5)', callback_data:'game:dice:odd'}],
+        [{text:'🎲 Dice', callback_data:'emoji:dice'}, {text:'🎯 Darts', callback_data:'emoji:dart'}],
+        [{text:'🎳 Bowling', callback_data:'emoji:bowling'}, {text:'⚽ Football', callback_data:'emoji:football'}],
+        [{text:'🏀 Basketball', callback_data:'emoji:basketball'}],
+        [{text:'🚀 Open Mini App (all games)', web_app:{url:(c.env.WEBAPP_URL||'https://example.com')}}]
       ] } });
       return c.json({ ok:true });
     }
 
     if (text.startsWith('/wallet')) {
       const webappUrl = c.env.WEBAPP_URL || 'https://example.com';
-      await sendMessage(c.env.BOT_TOKEN, chatId, `?? Wallet: deposits/withdrawals via Crypto Pay or xRocket.\nBalance is synced with Mini App.`, { reply_markup: { inline_keyboard: [[{text:'Open Wallet', web_app:{url:webappUrl+'?tab=wallet'}}]] } });
+      await sendMessage(c.env.BOT_TOKEN, chatId, `💳 Wallet: deposits/withdrawals via Crypto Pay or xRocket.\nBalance is synced with Mini App.`, { reply_markup: { inline_keyboard: [[{text:'Open Wallet', web_app:{url:webappUrl+'?tab=wallet'}}]] } });
       return c.json({ ok:true });
     }
 
     if (text.startsWith('/verify')) {
       // Ask for native contact sharing (Telegram keyboard button request_contact)
-      await sendMessage(c.env.BOT_TOKEN, chatId, `?? <b>Verification (Soft-KYC)</b>\n\nStep 1: Fill profile in Mini App (name, DOB 18+, country, accept terms).\nStep 2: Share your phone number using the button below (Telegram native contact). We verify it belongs to you.\nStep 3: Enter the 6-digit code sent by this bot in the Mini App.\n\nNo passport scans required.`, {
+      await sendMessage(c.env.BOT_TOKEN, chatId, `🛡 <b>Verification (Soft-KYC)</b>\n\nStep 1: Fill profile in Mini App (name, DOB 18+, country, accept terms).\nStep 2: Share your phone number using the button below (Telegram native contact). We verify it belongs to you.\nStep 3: Enter the 6-digit code sent by this bot in the Mini App.\n\nNo passport scans required.`, {
         reply_markup: {
-          keyboard: [[{ text: '?? Share my phone number', request_contact: true }]],
+          keyboard: [[{ text: '📱 Share my phone number', request_contact: true }]],
           resize_keyboard: true,
           one_time_keyboard: true,
         }
@@ -1313,15 +1312,15 @@ app.post('/api/bot/webhook', async (c) => {
     }
 
     if (text.startsWith('/help') || text.startsWith('/tutorial')) {
-      const help = `?? <b>How to play / ??? ??????</b>\n\n`+
-`?? <b>Dice/Darts/Bowling/Football/Basketball</b>: bot sends Telegram emoji dice; payout by result (house edge applied). /play\n`+
-`?? <b>Crash</b>: multiplier grows, cash out before crash. Max payout capped by bank limit.\n`+
-`?? <b>Mines</b>: choose 3-24 mines, open safe tiles, cash out anytime. More mines = higher multiplier (combinatorics * house edge).\n`+
-`?? <b>Plinko</b>: ball falls through pegs to multiplier bucket (RTP ~96%).\n`+
-`? <b>RPS</b>: rock/paper/scissors, 47% win x2 / 4% draw / 49% lose.\n`+
-`?? <b>Sector 1/2/3</b>: pick sector, 32% win x3.\n`+
-`?? Slots / ?? Roulette / ?? Blackjack / ?? CoinFlip ? standard rules, server-side RNG.\n\n`+
-`?? Deposits/withdrawals: CryptoBot / xRocket (RUB balance in kopecks). Verification (Soft-KYC) required before play.\n`+
+      const help = `📖 <b>How to play / Как играть</b>\n\n`+
+`🎲 <b>Dice/Darts/Bowling/Football/Basketball</b>: bot sends Telegram emoji dice; payout by result (house edge applied). /play\n`+
+`🚀 <b>Crash</b>: multiplier grows, cash out before crash. Max payout capped by bank limit.\n`+
+`💣 <b>Mines</b>: choose 3-24 mines, open safe tiles, cash out anytime. More mines = higher multiplier (combinatorics * house edge).\n`+
+`🟣 <b>Plinko</b>: ball falls through pegs to multiplier bucket (RTP ~96%).\n`+
+`✊ <b>RPS</b>: rock/paper/scissors, 47% win x2 / 4% draw / 49% lose.\n`+
+`🎡 <b>Sector 1/2/3</b>: pick sector, 32% win x3.\n`+
+`🎰 Slots / 🎡 Roulette / 🃏 Blackjack / 🪙 CoinFlip — standard rules, server-side RNG.\n\n`+
+`💳 Deposits/withdrawals: CryptoBot / xRocket (RUB balance in kopecks). Verification (Soft-KYC) required before play.\n`+
 `Commands: /start /balance /wallet /play /contests /verify /admin /help`;
       await sendMessage(c.env.BOT_TOKEN, chatId, help);
       return c.json({ ok: true });
@@ -1330,7 +1329,7 @@ app.post('/api/bot/webhook', async (c) => {
     if (text.startsWith('/contests')) {
       const { results } = await c.env.DB.prepare("SELECT id,title,type,prize_kopecks,ends_at,status FROM contests ORDER BY id DESC LIMIT 10").all<any>();
       const lines = (results||[]).map((x:any)=>`#${x.id} ${x.title} [${x.status}] prize ${fmtRub(x.prize_kopecks)} ends ${x.ends_at}`).join('\n') || 'No contests yet.';
-      await sendMessage(c.env.BOT_TOKEN, chatId, `?? <b>Contests</b>\n${lines}\n\nJoin from Mini App (Profile/Contests) or use /joincontest &lt;id&gt;`, { reply_markup:{ inline_keyboard:[[{text:'Open Mini App', web_app:{url:(c.env.WEBAPP_URL||'https://example.com')+'?tab=bonuses'}}]] }});
+      await sendMessage(c.env.BOT_TOKEN, chatId, `🏆 <b>Contests</b>\n${lines}\n\nJoin from Mini App (Profile/Contests) or use /joincontest &lt;id&gt;`, { reply_markup:{ inline_keyboard:[[{text:'Open Mini App', web_app:{url:(c.env.WEBAPP_URL||'https://example.com')+'?tab=bonuses'}}]] }});
       return c.json({ ok:true });
     }
     if (text.startsWith('/joincontest')) {
@@ -1343,7 +1342,7 @@ app.post('/api/bot/webhook', async (c) => {
       await sendMessage(c.env.BOT_TOKEN, chatId, `? Joined contest #${id}: ${contest.title}`);
       return c.json({ ok:true });
     }
-    await sendMessage(c.env.BOT_TOKEN, chatId, `????????? /start ????? ??????? ${c.env.APP_NAME || 'TG Casino'}.`);
+    await sendMessage(c.env.BOT_TOKEN, chatId, `Use /start to open ${c.env.APP_NAME || 'Vortex Casino'}.`);
   } catch (e: any) { console.error('Webhook error', e?.message || e); }
   return c.json({ ok: true });
 });

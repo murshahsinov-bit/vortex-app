@@ -23,7 +23,7 @@ export function getConfig(env: Env) {
     .map((s) => s.trim())
     .filter(Boolean);
   return {
-    appName: env.APP_NAME || 'TG Casino',
+    appName: env.APP_NAME || 'Vortex Casino',
     corsOrigin: env.CORS_ORIGIN || '*',
     // Fallbacks only; real limits are read from D1 app_settings when available.
     minBetKopecks: parseInt(env.MIN_BET_KOPECKS || '1000', 10),   // 10 RUB

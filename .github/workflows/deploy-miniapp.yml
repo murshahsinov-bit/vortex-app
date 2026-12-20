@@ -1,4 +1,4 @@
-﻿name: Deploy Mini App (GitHub Pages)
+name: Deploy Mini App (GitHub Pages)
 
 on:
   workflow_dispatch:

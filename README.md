@@ -1,4 +1,4 @@
-# Unified TG Casino — Telegram Mini App + Bot
+# Unified Vortex Casino — Telegram Mini App + Bot
 
 Production-ready MVP: Telegram Bot + Telegram Mini App (WebApp) casino with server-side RNG, Cloudflare Worker backend, D1 database, and static miniapp deploy.
 

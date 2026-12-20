@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Unified TG Casino setup helper (Cloudflare + GitHub Pages)
+# Unified Vortex Casino setup helper (Cloudflare + GitHub Pages)
 # Run from repo root: ./setup.sh
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

@@ -48,7 +48,7 @@ export async function createXRocketInvoice(token: string, args: { amount: number
   const res = await fetch(`${XROCKET_API}/tg-invoices`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Rocket-Pay-Key': token },
-    body: JSON.stringify({ amount: args.amount, minPayment: args.amount, numPayments: 1, currency: args.currency, description: args.description, hiddenMessage: '??????? ?? ??????!', commentsEnabled: false, payload: args.payload, expiredIn: 3600 }),
+    body: JSON.stringify({ amount: args.amount, minPayment: args.amount, numPayments: 1, currency: args.currency, description: args.description, hiddenMessage: 'Thanks for your deposit!', commentsEnabled: false, payload: args.payload, expiredIn: 3600 }),
   });
   const data: any = await res.json();
   if (!data?.success) throw new Error(data?.message || data?.errors?.[0]?.message || 'xRocket createInvoice failed');
