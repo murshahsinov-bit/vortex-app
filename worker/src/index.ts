@@ -1129,6 +1129,19 @@ function parseDob(input: string): string | null {
   return null;
 }
 function isAllowedCountry(code: string): boolean { return !RESTRICTED_COUNTRY_CODES.has(code.toUpperCase()); }
+
+async function sendVerificationCode(env: Env, telegramId: string, chatId: number | string, lang: string, phone: string) {
+  const code = String(randomInt(900000) + 100000);
+  const expiresAt = new Date(Date.now() + 10*60*1000).toISOString();
+  await env.DB.prepare("UPDATE users SET is_verified=0, verification_code=?, code_expires_at=? WHERE telegram_id=?").bind(code, expiresAt, telegramId).run();
+  const masked = phone.slice(0,3) + '***' + phone.slice(-2);
+  const text = lang === 'ru'
+    ? "Телефон подтверждён: {p}\n\nВаш 6-значный код подтверждения: <code>{c}</code>\nДействует 10 минут. Введите его в этот чат.".replace('{p}', masked).replace('{c}', code)
+    : "Phone confirmed: {p}\n\nYour 6-digit verification code: <code>{c}</code>\nValid for 10 minutes. Enter this code here in chat.".replace('{p}', masked).replace('{c}', code);
+  await sendMessage(env.BOT_TOKEN!, chatId, text, {
+    reply_markup: { inline_keyboard: [[{ text: lang === 'ru' ? "🔄 Получить новый код" : "🔄 Resend code", callback_data: 'resend_code' }]] }
+  });
+}
 async function resumeOnboarding(env: Env, chatId: number | string, user: any) {
   const lang = user.language_code || 'en';
   const name = user.first_name || 'player';
@@ -1138,7 +1151,7 @@ async function resumeOnboarding(env: Env, chatId: number | string, user: any) {
   if (!user.birth_date) { await sendDobPrompt(env, chatId, lang); return; }
   if (!user.country_code) { await sendCountryPrompt(env, chatId, lang); return; }
   if (!user.phone_number) { await sendPhonePrompt(env, chatId, lang); return; }
-  if (!user.is_verified) { await sendCodePrompt(env, chatId, lang); return; }
+  if (!user.is_verified) { await sendVerificationCode(env, String(user.telegram_id), chatId, lang, user.phone_number); return; }
   await sendMainMenu(env, chatId, lang, name);
 }
 
@@ -1163,6 +1176,16 @@ app.post('/api/bot/webhook', async (c) => {
           if (u && !u.is_verified && chatId) { await sendTermsMessage(c.env, chatId, lang); }
           else if (u && chatId) { await sendMainMenu(c.env, chatId, lang, u.first_name || 'player'); }
         } else { await answerCallbackQuery(c.env.BOT_TOKEN!, cq.id, 'Unsupported'); }
+        return c.json({ok:true});
+      }
+      if (data === 'resend_code') {
+        const u = await getUserByTelegramId(c.env.DB, fromId);
+        if (!u) { await answerCallbackQuery(c.env.BOT_TOKEN!, cq.id, 'Send /start first', true); return c.json({ok:true}); }
+        const lang = u.language_code || 'en';
+        if (u.is_verified) { await answerCallbackQuery(c.env.BOT_TOKEN!, cq.id, lang==='ru' ? '\u0423\u0436\u0435 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043D\u043E' : 'Already verified'); return c.json({ok:true}); }
+        if (!u.phone_number) { await answerCallbackQuery(c.env.BOT_TOKEN!, cq.id, lang==='ru' ? '\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u0435 \u0442\u0435\u043B\u0435\u0444\u043E\u043D' : 'Confirm phone first', true); return c.json({ok:true}); }
+        await answerCallbackQuery(c.env.BOT_TOKEN!, cq.id, lang==='ru' ? '\u041D\u043E\u0432\u044B\u0439 \u043A\u043E\u0434 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D' : 'New code sent');
+        if (chatId) await sendVerificationCode(c.env, fromId, chatId, lang, u.phone_number);
         return c.json({ok:true});
       }
       if (data === 'accept_terms') {
@@ -1271,13 +1294,9 @@ app.post('/api/bot/webhook', async (c) => {
         await sendMessage(c.env.BOT_TOKEN!, chatId, tr(lang,'This phone number is already linked to another account.','This phone number is already linked to another account.','Este numero ya esta vinculado a otra cuenta.'));
         return c.json({ ok:true });
       }
-      const code = String(randomInt(900000) + 100000);
-      const expiresAt = new Date(Date.now() + 10*60*1000).toISOString();
-      await c.env.DB.prepare("UPDATE users SET phone_number=?, is_verified=0, verification_code=?, code_expires_at=? WHERE telegram_id=?").bind(phone, code, expiresAt, fromId).run();
-      await sendMessage(c.env.BOT_TOKEN!, chatId, tr(lang,
-        `Phone confirmed: ${phone.slice(0,3)}***${phone.slice(-2)}\n\nYour 6-digit verification code: <code>${code}</code>\nValid for 10 minutes. Enter this code here in chat.`,
-        `\u0422\u0435\u043B\u0435\u0444\u043E\u043D \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0451\u043D: ${phone.slice(0,3)}***${phone.slice(-2)}\n\n\u0412\u0430\u0448 6-\u0437\u043D\u0430\u0447\u043D\u044B\u0439 \u043A\u043E\u0434 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043D\u0438\u044F: <code>${code}</code>\n\u0414\u0435\u0439\u0441\u0442\u0432\u0443\u0435\u0442 10 \u043C\u0438\u043D\u0443\u0442. \u0412\u0432\u0435\u0434\u0438\u0442\u0435 \u0435\u0433\u043E \u0432 \u044D\u0442\u043E\u0442 \u0447\u0430\u0442.`,
-        `Telefono confirmado: ${phone.slice(0,3)}***${phone.slice(-2)}\n\nSu codigo de 6 digitos: <code>${code}</code>\nValido por 10 minutos. Ingrese este codigo aqui en el chat.`), { reply_markup: { remove_keyboard: true } });
+      await c.env.DB.prepare("UPDATE users SET phone_number=? WHERE telegram_id=?").bind(phone, fromId).run();
+      await sendMessage(c.env.BOT_TOKEN!, chatId, tr(lang,'Phone number saved.','\u0422\u0435\u043B\u0435\u0444\u043E\u043D \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0451\u043D.'), { reply_markup: { remove_keyboard: true } });
+      await sendVerificationCode(c.env, fromId, chatId, lang, phone);
       return c.json({ ok:true });
     }
 
@@ -1303,6 +1322,18 @@ app.post('/api/bot/webhook', async (c) => {
     const u = await getUserByTelegramId(c.env.DB, fromId);
     const lang = u?.language_code || 'en';
 
+    if (text.startsWith('/reset_me')) {
+      if (!isAdmin(c.env, fromId)) { await sendMessage(c.env.BOT_TOKEN!, chatId, 'Not authorized.'); return c.json({ ok: true }); }
+      await c.env.DB.prepare('DELETE FROM users WHERE telegram_id = ?').bind(fromId).run();
+      await sendMessage(c.env.BOT_TOKEN!, chatId, 'Test account reset. Starting /start...');
+      // fall through to start flow
+      const ref = undefined;
+      await createOrUpdateUser(c.env.DB, { id: tgUser.id, username: tgUser.username, first_name: tgUser.first_name, last_name: tgUser.last_name }, ref);
+      await sendMessage(c.env.BOT_TOKEN!, chatId, `Welcome to ${c.env.APP_NAME || 'Vortex Casino'}!\n\nPlease choose your language / \u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u044F\u0437\u044B\u043A:`, {
+        reply_markup: { inline_keyboard: [[{ text: '🇺🇸 English', callback_data: 'lang:en' }, { text: '🇷🇺 \u0420\u0443\u0441\u0441\u043A\u0438\u0439', callback_data: 'lang:ru' }]] }
+      });
+      return c.json({ ok: true });
+    }
     if (text.startsWith('/verify')) {
       if (!u) { await sendMessage(c.env.BOT_TOKEN!, chatId, 'Send /start first.'); return c.json({ok:true}); }
       await resumeOnboarding(c.env, chatId, u);
@@ -1339,8 +1370,8 @@ app.post('/api/bot/webhook', async (c) => {
         const code = text.replace(/\s+/g,'').trim();
         if (/^\d{6}$/.test(code)) {
           const fresh = await getUserByTelegramId(c.env.DB, fromId);
-          if (!fresh?.verification_code || !fresh.code_expires_at) { await sendMessage(c.env.BOT_TOKEN!, chatId, tr(lang,'No active code. Share your phone again to get a new code.','No active code. Share your phone again to get a new code.','No hay codigo activo. Comparta su telefono de nuevo.')); return c.json({ok:true}); }
-          if (new Date(fresh.code_expires_at) < new Date()) { await sendMessage(c.env.BOT_TOKEN!, chatId, tr(lang,'Code expired. Share your phone again to get a new code.','Code expired. Share your phone again to get a new code.','Codigo expirado. Comparta su telefono de nuevo.')); return c.json({ok:true}); }
+          if (!fresh?.verification_code || !fresh.code_expires_at) { await sendVerificationCode(c.env, fromId, chatId, lang, fresh?.phone_number || u.phone_number || ''); return c.json({ok:true}); }
+          if (new Date(fresh.code_expires_at) < new Date()) { await sendVerificationCode(c.env, fromId, chatId, lang, fresh.phone_number || u.phone_number || ''); return c.json({ok:true}); }
           if (fresh.verification_code !== code) { await sendMessage(c.env.BOT_TOKEN!, chatId, tr(lang,'Wrong code. Try again.','Wrong code. Try again.','Codigo incorrecto. Intentelo de nuevo.')); return c.json({ok:true}); }
           await c.env.DB.prepare("UPDATE users SET is_verified=1, verification_code=NULL, code_expires_at=NULL WHERE telegram_id=?").bind(fromId).run();
           const done = await getUserByTelegramId(c.env.DB, fromId);
