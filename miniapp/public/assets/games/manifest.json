@@ -1,0 +1,14 @@
+{
+  "crash": "/assets/games/crash.svg",
+  "slots": "/assets/games/slots.svg",
+  "dice": "/assets/games/dice.svg",
+  "coinflip": "/assets/games/coinflip.svg",
+  "mines": "/assets/games/mines.svg",
+  "plinko": "/assets/games/plinko.svg",
+  "roulette": "/assets/games/roulette.svg",
+  "blackjack": "/assets/games/blackjack.svg",
+  "rps": "/assets/games/rps.svg",
+  "sectors": "/assets/games/sectors.svg",
+  "emoji": "/assets/games/emoji.svg",
+  "hero-bg": "/assets/games/hero-bg.svg"
+}

@@ -3,12 +3,13 @@ import { api, getTg } from './api';
 import en from './i18n/en.json';
 import ru from './i18n/ru.json';
 
-type User = { id:number; telegramId:string; username?:string; firstName?:string; balanceKopecks:number; refCode:string; isAdmin:boolean; languageCode?:string; fullName?:string; birthDate?:string; countryCode?:string; phoneLinked?:boolean; isVerified?:boolean; termsAccepted?:boolean; excludedUntil?:string|null };
+type User = { id:number; telegramId:string; username?:string; firstName?:string; balanceKopecks:number; refCode:string; isAdmin:boolean; languageCode?:string; fullName?:string; birthDate?:string; countryCode?:string; phoneNumber?:string|null; phoneLinked?:boolean; isVerified?:boolean; termsAccepted?:boolean; excludedUntil?:string|null };
 type Tab = 'games'|'wallet'|'bonuses'|'profile'|'admin'|'legal';
 
 const I18N: Record<string, Record<string,string>> = { en: en as any, ru: ru as any };
 const tg = () => getTg();
 const fmt = (kopecks:number) => `${(kopecks/100).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} \u20BD`;
+const langDesc = (t:(k:string)=>string, key:string) => t(key + '_desc') || key;
 
 function haptic(kind: 'light'|'medium'|'heavy'|'rigid'|'soft'|'selection'|'success'|'warning'|'error') {
   try {
@@ -95,27 +96,47 @@ export function App() {
       {notice && <div className="success">{notice}</div>}
       {loading && <div className="card"><span className="muted">{t('loading')}</span></div>}
 
-      {!loading && (
+      {!loading && user && !user.isVerified && (
+        <div className="card center" style={{padding:'28px 20px'}}>
+          <div style={{fontSize:44, marginBottom:10}}>??</div>
+          <h2 style={{marginBottom:8}}>{lang==='ru' ? 'Завершите регистрацию в боте' : 'Complete registration in the bot'}</h2>
+          <p className="muted" style={{marginBottom:16}}>
+            {lang==='ru'
+              ? 'Регистрация, правила и подтверждение номера проходят в Telegram-боте. Откройте бота, завершите шаги и вернитесь сюда.'
+              : 'Registration, rules acceptance and phone verification are completed in the Telegram bot. Open the bot, finish the steps, then return here.'}
+          </p>
+          <button className="btn" onClick={()=>{ try { tg()?.close?.(); } catch {} }}>{lang==='ru' ? 'Вернуться в бот' : 'Return to bot'}</button>
+          <div className="muted small" style={{marginTop:12}}>{lang==='ru' ? 'После подтверждения нажмите «Обновить».' : 'After verification tap Refresh.'}</div>
+          <button className="btn secondary" style={{marginTop:10}} onClick={refreshMe}>{t('refresh')}</button>
+        </div>
+      )}
+
+      {!loading && (!user || user.isVerified) && (
         <>
-          <div className="tabs">
-            {([
-              ['games', t('games')],
-              ['wallet', t('wallet')],
-              ['bonuses', t('bonuses')],
-              ['profile', t('profile')],
-              ['legal', t('legal')],
-              ...(user?.isAdmin ? [['admin', t('admin')]] as [Tab,string][] : []),
-            ] as [Tab,string][]).map(([k,label]) => (
-              <button key={k} className={`tab ${tab===k?'active':''}`} onClick={()=>switchTab(k)}>{label}</button>
-            ))}
+          <div className="content-wrap">
+            {tab==='games' && <GamesTab onBalance={onBalance} activeGame={activeGame} setActiveGame={setActiveGame} t={t} lang={lang} />}
+            {tab==='wallet' && <WalletTab user={user} onBalance={onBalance} refreshMe={refreshMe} t={t} />}
+            {tab==='bonuses' && <BonusesTab t={t} />}
+            {tab==='profile' && <ProfileTab user={user} refreshMe={refreshMe} t={t} lang={lang} />}
+            {tab==='legal' && <LegalTab t={t} />}
+            {tab==='admin' && user?.isAdmin && <AdminTab t={t} />}
           </div>
 
-          {tab==='games' && <GamesTab onBalance={onBalance} activeGame={activeGame} setActiveGame={setActiveGame} t={t} />}
-          {tab==='wallet' && <WalletTab user={user} onBalance={onBalance} refreshMe={refreshMe} t={t} />}
-          {tab==='bonuses' && <BonusesTab t={t} />}
-          {tab==='profile' && <ProfileTab user={user} refreshMe={refreshMe} t={t} />}
-          {tab==='legal' && <LegalTab t={t} />}
-          {tab==='admin' && user?.isAdmin && <AdminTab t={t} />}
+          <nav className="bottom-nav">
+            {([
+              ['games', '🎮', t('games')],
+              ['wallet', '💳', t('wallet')],
+              ['bonuses', '🎁', t('bonuses')],
+              ['profile', '👤', t('profile')],
+              ['legal', '📜', t('legal')],
+              ...(user?.isAdmin ? [['admin', '🛠', t('admin')]] as [Tab,string,string][] : []),
+            ] as [Tab,string,string][]).map(([k,icon,label]) => (
+              <button key={k} className={`nav-item ${tab===k?'active':''}`} onClick={()=>switchTab(k)}>
+                <span className="nav-icon">{icon}</span>
+                <span className="nav-label">{label}</span>
+              </button>
+            ))}
+          </nav>
         </>
       )}
 
@@ -124,91 +145,92 @@ export function App() {
   );
 }
 
-function GamesTab({ onBalance, activeGame, setActiveGame, t }: { onBalance:(n:number)=>void; activeGame:string|null; setActiveGame:(g:string|null)=>void; t:(k:string)=>string }) {
+function GamesTab({ onBalance, activeGame, setActiveGame, t, lang }: { onBalance:(n:number)=>void; activeGame:string|null; setActiveGame:(g:string|null)=>void; t:(k:string)=>string; lang:'en'|'ru' }) {
   const [feed, setFeed] = useState<any[]>([]);
   useEffect(()=>{ (async()=>{ try{ const r=await api<any>('/api/feed/recent'); setFeed(r.items||[]);} catch{} })(); }, [activeGame]);
   const games = [
-    { id:'crash', icon:'\u{1F680}', name:'Crash', desc: langDesc(t,'crash') },
-    { id:'slots', icon:'\u{1F3B0}', name:'Slots', desc: langDesc(t,'slots') },
-    { id:'dice', icon:'\u{1F3B2}', name:'Dice', desc: langDesc(t,'dice') },
-    { id:'coinflip', icon:'\u{1FA99}', name:'Coin Flip', desc: langDesc(t,'coinflip') },
-    { id:'mines', icon:'\u{1F4A3}', name:'Mines', desc: langDesc(t,'mines') },
-    { id:'roulette', icon:'\u{1F3A1}', name:'Roulette', desc: langDesc(t,'roulette') },
-    { id:'blackjack', icon:'\u{1F0CF}', name:'Blackjack', desc: langDesc(t,'blackjack') },
-    { id:'plinko', icon:'\u{1F7E3}', name:'Plinko', desc: langDesc(t,'plinko') },
+    { id:'crash', icon:'🚀', name:'Crash', desc: langDesc(t,'crash'), badge:'x1000' },
+    { id:'slots', icon:'🎰', name:'Slots', desc: langDesc(t,'slots'), badge:'x50' },
+    { id:'dice', icon:'🎲', name:'Dice', desc: langDesc(t,'dice'), badge:'x6' },
+    { id:'roulette', icon:'🎡', name:'Roulette', desc: langDesc(t,'roulette'), badge:'x14' },
+    { id:'mines', icon:'💣', name:'Mines', desc: langDesc(t,'mines'), badge:'24 mines' },
+    { id:'plinko', icon:'🟣', name:'Plinko', desc: langDesc(t,'plinko'), badge:'x1000' },
+    { id:'blackjack', icon:'🃏', name:'Blackjack', desc: langDesc(t,'blackjack'), badge:'x2' },
+    { id:'coinflip', icon:'🪙', name:'Coin Flip', desc: langDesc(t,'coinflip'), badge:'50/50' },
+    { id:'rps', icon:'?', name:'RPS', desc: langDesc(t,'rps'), badge:'x2' },
+    { id:'sectors', icon:'🎯', name:'Sectors', desc: langDesc(t,'sectors'), badge:'x3' },
+    { id:'emoji', icon:'🎳', name:'Emoji', desc: langDesc(t,'emoji'), badge:'TG Dice' },
   ];
+  const cover = (id:string) => `/assets/games/${id}.svg`;
   if (activeGame) {
+    const g = games.find(x=>x.id===activeGame);
     return (
       <div>
-        <button className="btn secondary" style={{marginBottom:12}} onClick={()=>{ haptic('selection'); setActiveGame(null); }}>{t('back')}</button>
+        <button className="btn secondary" onClick={()=>setActiveGame(null)} style={{marginBottom:12}}>? {t('games')}</button>
+        <div className="game-hero">
+          <img className="cover" src={cover(g?.id || 'hero-bg')} alt="" />
+          <div className="cover-overlay" />
+          <div className="gh-body">
+            <div className="muted small">{g?.icon} {g?.name}</div>
+            <h2>{g?.name}</h2>
+          </div>
+        </div>
         {activeGame==='crash' && <CrashGame onBalance={onBalance} t={t} />}
         {activeGame==='slots' && <SlotsGame onBalance={onBalance} t={t} />}
         {activeGame==='dice' && <DiceGame onBalance={onBalance} t={t} />}
-        {activeGame==='coinflip' && <CoinFlipGame onBalance={onBalance} t={t} />}
-        {activeGame==='mines' && <MinesGame onBalance={onBalance} t={t} />}
         {activeGame==='roulette' && <RouletteGame onBalance={onBalance} t={t} />}
-        {activeGame==='blackjack' && <BlackjackGame onBalance={onBalance} t={t} />}
+        {activeGame==='mines' && <MinesGame onBalance={onBalance} t={t} />}
         {activeGame==='plinko' && <PlinkoGame onBalance={onBalance} t={t} />}
+        {activeGame==='blackjack' && <BlackjackGame onBalance={onBalance} t={t} />}
+        {activeGame==='coinflip' && <CoinFlipGame onBalance={onBalance} t={t} />}
         {activeGame==='rps' && <RpsGame onBalance={onBalance} t={t} />}
-        {activeGame==='wheel' && <WheelGame onBalance={onBalance} t={t} />}
-        {activeGame==='emoji_dice' && <EmojiGame kind='dice' icon='\u{1F3B2}' title='Emoji Dice' onBalance={onBalance} t={t} />}
-        {activeGame==='emoji_darts' && <EmojiGame kind='darts' icon='\u{1F3AF}' title='Darts' onBalance={onBalance} t={t} />}
-        {activeGame==='emoji_bowling' && <EmojiGame kind='bowling' icon='\u{1F3B3}' title='Bowling' onBalance={onBalance} t={t} />}
-        {activeGame==='emoji_football' && <EmojiGame kind='football' icon='\u26BD' title='Football' onBalance={onBalance} t={t} />}
-        {activeGame==='emoji_basketball' && <EmojiGame kind='basketball' icon='\u{1F3C0}' title='Basketball' onBalance={onBalance} t={t} />}
+        {activeGame==='sectors' && <WheelGame onBalance={onBalance} t={t} />}
+        {activeGame==='emoji' && <EmojiGame kind='dice' icon={'\U0001F3B2'} title='Emoji Dice' onBalance={onBalance} t={t} />}
       </div>
     );
   }
   return (
     <div>
-      <div className="card">
-        <h2>{t('choose_game')}</h2>
-        <p className="muted">{t('games_sub')}</p>
+      <div className="hero-banner">
+        <img className="hero-bg" src="/assets/games/hero-bg.svg" alt="" />
+        <div className="hero-overlay" />
+        <div className="hero-body">
+          <h2>Vortex Casino</h2>
+          <p>{lang==='ru' ? 'Честные игры на серверном RNG. Выберите игру и начните.' : 'Fair games powered by server-side RNG. Pick a game and start playing.'}</p>
+        </div>
       </div>
       <div className="grid games">
         {games.map(g => (
-          <div key={g.id} className="game-card" onClick={()=>{ haptic('light'); setActiveGame(g.id); }}>
-            <div className="icon">{g.icon}</div>
-            <div className="name">{g.name}</div>
-            <div className="desc">{g.desc}</div>
+          <div key={g.id} className="game-card" onClick={()=>setActiveGame(g.id)}>
+            <img className="cover" src={cover(g.id)} alt="" loading="lazy" />
+            <div className="cover-overlay" />
+            <div className="badge">{g.badge}</div>
+            <div className="gc-body">
+              <div className="icon">{g.icon}</div>
+              <div className="name">{g.name}</div>
+              <div className="desc">{g.desc}</div>
+            </div>
           </div>
         ))}
       </div>
-      <div className="card" style={{marginTop:12}}>
-        <h3>{t('how_to_play')}</h3>
-        <p className="muted small">Crash: cash out before the crash. Mines: 3-24 mines, cash out after any safe tile. Plinko: 8-12 rows, RTP 96%. RPS: 47% win x2, 4% draw x1, 49% lose. Wheel 1/2/3: 32% win x3. Emoji Dice: 4-6 pays x1.94. Darts/Bowling: 5-6 pays x2.9. Football/Basketball: 4-5 pays x2.4.</p>
+      <div className="card" style={{marginTop:14}}>
+        <h3>{t('fairness_title')}</h3>
+        <p className="muted small">{t('fairness_desc')}</p>
       </div>
-      <div className="card" style={{marginTop:12}}>
-        <h3>{t('live_wins')}</h3>
+      <div className="card">
+        <h3>{lang==='ru' ? 'Лента игр' : 'Live feed'}</h3>
         <div className="list">
-          {feed.length===0 && <div className="muted small">{t('no_wins')}</div>}
-          {feed.slice(0,10).map((f:any,i:number)=>(
+          {feed.length===0 && <div className="muted">{lang==='ru' ? 'Пока пусто' : 'No recent games yet'}</div>}
+          {feed.map((f:any,i:number)=>(
             <div className="list-item" key={i}>
-              <span><b>{f.username || f.first_name || 'Player'}</b> <span className="muted small">{f.game}</span></span>
-              <span className="pill good num">+{fmt((f.payout_kopecks||0)-(f.bet_kopecks||0))}</span>
+              <span><b>{f.username||'Player'}</b> <span className="muted small">{f.game}</span></span>
+              <span className={f.profit_kopecks>=0?'pill good num':'pill bad num'}>{f.profit_kopecks>=0?'+':''}{fmt(f.profit_kopecks)}</span>
             </div>
           ))}
         </div>
       </div>
     </div>
   );
-}
-
-function langDesc(t:(k:string)=>string, id:string) {
-  const ru = (I18N.ru as any);
-  const isRu = t('games') === ru.games;
-  const map: Record<string,[string,string]> = {
-    crash: ['Cash out before the crash', 'Заберите ставку до краша'],
-    slots: ['3 reels, fixed payouts', '3 барабана, фиксированные выплаты'],
-    dice: ['Over, under, or exact', 'Больше, меньше или точное число'],
-    coinflip: ['Heads or tails, 1.98x', 'Орёл или решка, 1.98x'],
-    mines: ['Open safe tiles, avoid mines', 'Открывайте безопасные клетки'],
-    roulette: ['European roulette, 0-36', 'Европейская рулетка, 0-36'],
-    blackjack: ['Beat the dealer to 21', 'Наберите больше дилера, до 21'],
-    plinko: ['Drop a ball, 8-12 rows', 'Бросьте шар, 8-12 рядов'],
-  };
-  const v = map[id] || ['',''];
-  return isRu ? v[1] : v[0];
 }
 
 function BetInput({ value, onChange, t }: { value:number; onChange:(v:number)=>void; t:(k:string)=>string }) {
@@ -1052,25 +1074,17 @@ function BonusesTab({ t }: { t:(k:string)=>string }) {
   );
 }
 
-function ProfileTab({ user, refreshMe, t }: { user:User|null; refreshMe:()=>Promise<void>; t:(k:string)=>string }) {
+function ProfileTab({ user, refreshMe, t, lang }: { user:User|null; refreshMe:()=>Promise<void>; t:(k:string)=>string; lang:'en'|'ru' }) {
   const [bets, setBets] = useState<any[]>([]);
   const [txs, setTxs] = useState<any[]>([]);
   const [msg,setMsg]=useState<string|null>(null);
   const [err,setErr]=useState<string|null>(null);
-  const [fullName,setFullName]=useState(user?.fullName||'');
-  const [birthDate,setBirthDate]=useState(user?.birthDate||'');
-  const [countryCode,setCountryCode]=useState(user?.countryCode||'');
-  const [acceptedAge,setAcceptedAge]=useState(false);
-  const [acceptedTerms,setAcceptedTerms]=useState(false);
-  const [code,setCode]=useState('');
   useEffect(()=>{ (async()=>{
     try { const b = await api<any>('/api/bets'); setBets(b.bets||[]); } catch {}
     try { const tr = await api<any>('/api/transactions'); setTxs(tr.transactions||[]); } catch {}
   })(); }, []);
-  const saveProfile = async ()=>{ setErr(null); setMsg(null); haptic('medium'); try { await api('/api/verification/profile',{method:'POST', body: JSON.stringify({fullName,birthDate,countryCode,acceptedAge,acceptedTerms})}); setMsg(t('verify_desc')); await refreshMe(); haptic('success'); } catch(e:any){ setErr(e.message); haptic('error'); } };
-  const requestCode = async ()=>{ setErr(null); setMsg(null); haptic('light'); try { await api('/api/verification/request-code',{method:'POST', body:'{}'}); setMsg('Code sent to bot.'); haptic('success'); } catch(e:any){ setErr(e.message); haptic('error'); } };
-  const confirmCode = async ()=>{ setErr(null); setMsg(null); haptic('medium'); try { await api('/api/verification/confirm-code',{method:'POST', body: JSON.stringify({code})}); setMsg('Verified.'); await refreshMe(); haptic('success'); } catch(e:any){ setErr(e.message); haptic('error'); } };
   const selfExclude = async (hours:number)=>{ setErr(null); setMsg(null); haptic('heavy'); try { const r=await api<any>('/api/responsible/self-exclude',{method:'POST', body: JSON.stringify({hours})}); setMsg(`${t('excluded')}: ${r.excludedUntil}`); await refreshMe(); haptic('success'); } catch(e:any){ setErr(e.message); haptic('error'); } };
+  const maskedPhone = user?.phoneLinked && user?.phoneNumber ? user.phoneNumber : (lang==='ru' ? 'Не привязан' : 'Not linked');
 
   return (
     <div>
@@ -1083,32 +1097,20 @@ function ProfileTab({ user, refreshMe, t }: { user:User|null; refreshMe:()=>Prom
           <div className="stat"><div className="k">{t('balance')}</div><div className="v">{fmt(user?.balanceKopecks||0)}</div></div>
         </div>
         <div className="row" style={{marginTop:10}}>
-          <span className={user?.isVerified ? 'pill good':'pill bad'}>{user?.isVerified ? 'Verified' : 'Not verified'}</span>
-          <span className={user?.termsAccepted ? 'pill good':'pill bad'}>{user?.termsAccepted ? 'Terms accepted' : 'Terms pending'}</span>
-          <span className={user?.phoneLinked ? 'pill good':'pill bad'}>{user?.phoneLinked ? 'Phone linked' : 'No phone'}</span>
+          <span className={user?.isVerified ? 'pill good':'pill bad'}>{user?.isVerified ? (lang==='ru' ? '✅ Аккаунт подтверждён' : '✅ Account verified') : (lang==='ru' ? 'Не подтверждён' : 'Not verified')}</span>
+          <span className={user?.termsAccepted ? 'pill good':'pill bad'}>{user?.termsAccepted ? (lang==='ru' ? 'Правила приняты' : 'Terms accepted') : (lang==='ru' ? 'Правила не приняты' : 'Terms pending')}</span>
         </div>
-      </div>
-
-      <div className="card">
-        <h3>{t('verify_title')}</h3>
-        <p className="muted small">{t('verify_desc')}</p>
-        <div className="field"><label>Full name / nickname</label><input className="input" value={fullName} onChange={e=>setFullName(e.target.value)} /></div>
-        <div className="split">
-          <div className="field"><label>Birth date (YYYY-MM-DD)</label><input className="input" value={birthDate} onChange={e=>setBirthDate(e.target.value)} placeholder="2000-01-31" /></div>
-          <div className="field"><label>Country (ISO-2)</label><input className="input" value={countryCode} onChange={e=>setCountryCode(e.target.value.toUpperCase())} placeholder="TR" /></div>
+        <div className="list" style={{marginTop:12}}>
+          <div className="list-item"><span className="muted">ID</span><span className="num">{user?.telegramId}</span></div>
+          <div className="list-item"><span className="muted">{lang==='ru' ? 'Телефон' : 'Phone'}</span><span className="num">{maskedPhone}</span></div>
+          <div className="list-item"><span className="muted">{lang==='ru' ? 'Имя' : 'Name'}</span><span>{user?.fullName || '-'}</span></div>
+          <div className="list-item"><span className="muted">{lang==='ru' ? 'Страна' : 'Country'}</span><span>{user?.countryCode || '-'}</span></div>
         </div>
-        <label className="small" style={{display:'block', marginBottom:8}}><input type="checkbox" checked={acceptedAge} onChange={e=>setAcceptedAge(e.target.checked)} /> {t('age')}</label>
-        <label className="small" style={{display:'block', marginBottom:12}}><input type="checkbox" checked={acceptedTerms} onChange={e=>setAcceptedTerms(e.target.checked)} /> {t('terms')}</label>
-        <button className="btn" onClick={saveProfile}>{t('save_profile')}</button>
-        <hr className="sep" />
-        <p className="muted small">{t('step2')}. {t('step3')}.</p>
-        <div className="row" style={{marginBottom:10}}>
-          <button className="btn secondary" onClick={requestCode}>{t('send_code_bot')}</button>
-        </div>
-        <div className="row">
-          <input className="input num" style={{flex:1}} value={code} onChange={e=>setCode(e.target.value)} placeholder="000000" />
-          <button className="btn good" onClick={confirmCode}>{t('confirm_code')}</button>
-        </div>
+        {!user?.isVerified && (
+          <div className="notice" style={{marginTop:12}}>
+            {lang==='ru' ? 'Регистрация и подтверждение номера выполняются в Telegram-боте. Откройте бота и следуйте шагам.' : 'Registration and phone verification are completed in the Telegram bot. Open the bot and follow the steps.'}
+          </div>
+        )}
       </div>
 
       <div className="card">

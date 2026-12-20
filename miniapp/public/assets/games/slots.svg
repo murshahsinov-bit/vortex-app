@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <pattern id="g" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#F59E0B" stroke-opacity="0.10" stroke-width="1"/>
+    </pattern>
+    <radialGradient id="rg" cx="30%" cy="30%" r="80%">
+      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.35"/>
+      <stop offset="50%" stop-color="#8B5CF6" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#08090F" stop-opacity="0.0"/>
+    </radialGradient>
+    <radialGradient id="rg2" cx="75%" cy="75%" r="70%">
+      <stop offset="0%" stop-color="#06B6D4" stop-opacity="0.30"/>
+      <stop offset="100%" stop-color="#08090F" stop-opacity="0.0"/>
+    </radialGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <rect width="512" height="512" fill="#08090F"/>
+  <rect width="512" height="512" fill="url(#rg)"/>
+  <rect width="512" height="512" fill="url(#rg2)"/>
+  <rect width="512" height="512" fill="url(#g)"/>
+  <line x1="0" y1="0" x2="0" y2="512" stroke="#F59E0B" stroke-opacity="0.08" stroke-width="1"/><line x1="41" y1="0" x2="67" y2="512" stroke="#8B5CF6" stroke-opacity="0.08" stroke-width="1"/><line x1="82" y1="0" x2="134" y2="512" stroke="#06B6D4" stroke-opacity="0.08" stroke-width="1"/><line x1="123" y1="0" x2="201" y2="512" stroke="#F59E0B" stroke-opacity="0.08" stroke-width="1"/><line x1="164" y1="0" x2="268" y2="512" stroke="#8B5CF6" stroke-opacity="0.08" stroke-width="1"/><line x1="205" y1="0" x2="335" y2="512" stroke="#06B6D4" stroke-opacity="0.08" stroke-width="1"/><line x1="246" y1="0" x2="402" y2="512" stroke="#F59E0B" stroke-opacity="0.08" stroke-width="1"/><line x1="287" y1="0" x2="469" y2="512" stroke="#8B5CF6" stroke-opacity="0.08" stroke-width="1"/><line x1="328" y1="0" x2="24" y2="512" stroke="#06B6D4" stroke-opacity="0.08" stroke-width="1"/><line x1="369" y1="0" x2="91" y2="512" stroke="#F59E0B" stroke-opacity="0.08" stroke-width="1"/><line x1="410" y1="0" x2="158" y2="512" stroke="#8B5CF6" stroke-opacity="0.08" stroke-width="1"/><line x1="451" y1="0" x2="225" y2="512" stroke="#06B6D4" stroke-opacity="0.08" stroke-width="1"/>
+  <circle cx="0" cy="0" r="20" fill="#F59E0B" fill-opacity="0.06"/><circle cx="73" cy="97" r="33" fill="#8B5CF6" fill-opacity="0.08"/><circle cx="146" cy="194" r="46" fill="#06B6D4" fill-opacity="0.10"/><circle cx="219" cy="291" r="59" fill="#F59E0B" fill-opacity="0.12"/><circle cx="292" cy="388" r="72" fill="#8B5CF6" fill-opacity="0.14"/><circle cx="365" cy="485" r="85" fill="#06B6D4" fill-opacity="0.06"/><circle cx="438" cy="70" r="98" fill="#F59E0B" fill-opacity="0.08"/><circle cx="511" cy="167" r="21" fill="#8B5CF6" fill-opacity="0.10"/><circle cx="72" cy="264" r="34" fill="#06B6D4" fill-opacity="0.12"/><circle cx="145" cy="361" r="47" fill="#F59E0B" fill-opacity="0.14"/><circle cx="218" cy="458" r="60" fill="#8B5CF6" fill-opacity="0.06"/><circle cx="291" cy="43" r="73" fill="#06B6D4" fill-opacity="0.08"/><circle cx="364" cy="140" r="86" fill="#F59E0B" fill-opacity="0.10"/><circle cx="437" cy="237" r="99" fill="#8B5CF6" fill-opacity="0.12"/><circle cx="510" cy="334" r="22" fill="#06B6D4" fill-opacity="0.14"/><circle cx="71" cy="431" r="35" fill="#F59E0B" fill-opacity="0.06"/><circle cx="144" cy="16" r="48" fill="#8B5CF6" fill-opacity="0.08"/><circle cx="217" cy="113" r="61" fill="#06B6D4" fill-opacity="0.10"/>
+  <ellipse cx="153.6" cy="153.6" rx="143.36" ry="112.64" fill="#F59E0B" fill-opacity="0.10"/>
+  <ellipse cx="384" cy="358.4" rx="122.88" ry="102.4" fill="#8B5CF6" fill-opacity="0.10"/>
+  <text x="256" y="284" text-anchor="middle" font-size="160" filter="url(#glow)" opacity="0.9">🎰</text>
+       <text x="256" y="284" text-anchor="middle" font-size="160" opacity="0.15">🎰</text>
+  <rect x="0" y="0" width="512" height="512" fill="none" stroke="#F59E0B" stroke-opacity="0.25" stroke-width="2"/>
+</svg>
